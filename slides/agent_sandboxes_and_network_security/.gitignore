@@ -5,3 +5,8 @@ dist
 .vite-inspect
 .remote-assets
 components.d.ts
+
+# Output of `slidev export` (make slides/export)
+*-export.pdf
+*-export.pptx
+*-export/

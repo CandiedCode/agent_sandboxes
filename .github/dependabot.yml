@@ -1,0 +1,23 @@
+version: 2
+updates:
+  # Slidev deck dependencies
+  - package-ecosystem: npm
+    directory: /slides/agent_sandboxes_and_network_security
+    schedule:
+      interval: weekly
+    groups:
+      # One PR for all Slidev packages (cli + themes) so they stay in lockstep
+      slidev:
+        patterns:
+          - "@slidev/*"
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    open-pull-requests-limit: 5
+
+  # Keep the actions used in .github/workflows up to date
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
