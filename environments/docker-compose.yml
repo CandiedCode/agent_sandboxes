@@ -1,0 +1,77 @@
+# Local model server for the experiments: NVIDIA Nemotron 3.5 Lightning on one DGX Spark (GB10).
+#
+# Serving flags follow the model card's "1x DGX Spark (GB10)" vLLM recipe:
+#   https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4#1x-dgx-spark-gb10
+# (NVFP4 weights via the Marlin MoE backend, fp8 KV cache, DSpark speculative decoding with 3 tokens,
+#  FlashInfer Mamba backend, nemotron_v3 reasoning parser, qwen3_coder tool parser.)
+#
+# Deliberate differences from the recipe (all overridable in .env):
+#   - vLLM image: latest stable release (v0.34.0). The card validated v0.27.1; set VLLM_IMAGE to that if v0.34.0 misbehaves.
+#   - GPU memory: 0.50 instead of 0.85. The Spark's 128 GB is shared by CPU and GPU, and the OpenShell gateway,
+#     sandboxes (VM driver: mem_mib each) and collectors need room too. 0.85 is only right if nothing else runs.
+#   - Context: 128K instead of the 1M default, so one full-length sequence fits in the smaller KV-cache budget.
+#   - force_nonempty_content set server-side (the card asks coding agents to send it), so every client gets it.
+#
+# Usage (on the Spark):  cp .env.example .env && docker compose up -d && docker compose logs -f vllm
+# First start downloads ~20 GB and compiles/captures CUDA graphs; allow up to ~20 minutes.
+
+name: agent-sandboxes
+
+services:
+  vllm:
+    image: ${VLLM_IMAGE:-vllm/vllm-openai:v0.34.0}
+    container_name: vllm-nemotron
+    restart: unless-stopped
+    # Image ENTRYPOINT is ["vllm", "serve"]; the model is the first positional argument.
+    command:
+      - ${MODEL_CKPT:-nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4}
+      - --served-model-name=${SERVED_MODEL_NAME:-nemotron-3.5-lightning}
+      - --host=0.0.0.0
+      - --port=8000
+      # --- model card: 1x DGX Spark (GB10) recipe ---
+      - --moe-backend=marlin
+      - --kv-cache-dtype=fp8
+      - --enable-prefix-caching
+      - --speculative_config.model=${DSPARK_CKPT:-nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4-DSpark}
+      - --speculative_config.num_speculative_tokens=3
+      - --mamba-backend=flashinfer
+      - --mamba-cache-mode=align
+      - --reasoning-parser=nemotron_v3
+      - --tool-call-parser=qwen3_coder
+      - --enable-auto-tool-choice
+      # --- tuned for sharing the Spark with OpenShell (see header) ---
+      - --gpu-memory-utilization=${GPU_MEMORY_UTILIZATION:-0.50}
+      - --max-model-len=${MAX_MODEL_LEN:-131072}
+      - '--default-chat-template-kwargs={"force_nonempty_content": true}'
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_HOME: /root/.cache/huggingface
+    volumes:
+      # Model weights (shared with the host's Hugging Face cache) and vLLM's compile cache,
+      # so restarts skip the download and torch.compile.
+      - ${HF_CACHE_DIR:-${HOME}/.cache/huggingface}:/root/.cache/huggingface
+      - vllm-cache:/root/.cache/vllm
+    ports:
+      # Localhost only: there is no API key. Sandboxes reach the model through OpenShell's
+      # inference routing on the host, not by talking to this port directly.
+      - "127.0.0.1:${VLLM_PORT:-8000}:8000"
+    ipc: host
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20m
+
+volumes:
+  vllm-cache:
