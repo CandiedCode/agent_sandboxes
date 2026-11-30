@@ -1,0 +1,29 @@
+name: Lint Makefile
+
+on:
+  pull_request:
+    paths:
+      - Makefile
+      - checkmake.ini
+      - .github/workflows/lint-make.yml
+
+permissions:
+  contents: read
+
+jobs:
+  checkmake:
+    runs-on: ubuntu-latest
+    env:
+      CHECKMAKE_VERSION: v0.3.2
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.25"
+
+      - name: Install checkmake
+        run: go install github.com/checkmake/checkmake/cmd/checkmake@${CHECKMAKE_VERSION}
+
+      - name: Run checkmake
+        run: make lint/make
