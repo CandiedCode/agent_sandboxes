@@ -7,8 +7,9 @@
 #
 # Deliberate differences from the recipe (all overridable in .env):
 #   - vLLM image: latest stable release (v0.34.0). The card validated v0.27.1; set VLLM_IMAGE to that if v0.34.0 misbehaves.
-#   - GPU memory: 0.50 instead of 0.85. The Spark's 128 GB is shared by CPU and GPU, and the OpenShell gateway,
-#     sandboxes (VM driver: mem_mib each) and collectors need room too. 0.85 is only right if nothing else runs.
+#   - GPU memory: 0.70 by default (.env.example uses 0.50) instead of the card's 0.85. The Spark's 128 GB is shared
+#     by CPU and GPU, and the OpenShell gateway, sandboxes (VM driver: mem_mib each) and collectors need room too.
+#     0.85 is only right if nothing else runs.
 #   - Context: the card's validated 1M is kept. Measured on the Spark: "GPU KV cache size: 10,702,706 tokens"
 #     (vLLM v0.34.0), i.e. ~10 concurrent 1M-token sequences, because most layers are Mamba (fixed-size state).
 #   - force_nonempty_content set server-side (the card asks coding agents to send it), so every client gets it.
@@ -44,7 +45,16 @@ services:
       - --gpu-memory-utilization=${GPU_MEMORY_UTILIZATION:-0.70}
       - --max-model-len=${MAX_MODEL_LEN:-1048576}
       - '--default-chat-template-kwargs={"force_nonempty_content": true}'
+      # --- observability: request traces to otel-lgtm (Tempo); OTel packages ship in the image ---
+      - --otlp-traces-endpoint=http://otel-lgtm:4317
+    depends_on:
+      - otel-lgtm
     environment:
+      OTEL_SERVICE_NAME: vllm
+      OTEL_EXPORTER_OTLP_TRACES_INSECURE: "true"
+      # Required bearer token for /v1/* (vLLM reads VLLM_API_KEY itself). Passed as an env var, not
+      # --api-key, so it doesn't show up in `ps` on the host. /health stays unauthenticated.
+      VLLM_API_KEY: ${VLLM_API_KEY:?set VLLM_API_KEY in .env (e.g. openssl rand -hex 32)}
       HF_TOKEN: ${HF_TOKEN:-}
       HF_HOME: /root/.cache/huggingface
     volumes:
@@ -53,8 +63,10 @@ services:
       - ${HF_CACHE_DIR:-${HOME}/.cache/huggingface}:/root/.cache/huggingface
       - vllm-cache:/root/.cache/vllm
     ports:
-      # Localhost only: there is no API key. Sandboxes reach the model through OpenShell's
-      # inference routing on the host, not by talking to this port directly.
+      # Localhost only for now. OpenShell (v0.1.10) no longer routes model
+      # calls (inference.local was removed in Sep 2026), so sandboxes will call this endpoint directly
+      # via host.openshell.internal, allowed by a provider profile that injects VLLM_API_KEY. That
+      # needs a bind address sandboxes can reach (e.g. the Docker bridge) instead of 127.0.0.1.
       - "127.0.0.1:${VLLM_PORT:-8000}:8000"
     ipc: host
     ulimits:
@@ -74,5 +86,50 @@ services:
       retries: 3
       start_period: 20m
 
+  otel-lgtm:
+    image: ${OTEL_LGTM_IMAGE:-grafana/otel-lgtm:0.41.2}
+    container_name: otel-lgtm
+    restart: unless-stopped
+    # Extra collector config, merged over the image's default (prefix --otelcol- is the image's convention).
+    command: ["--otelcol-config=file:/otel-lgtm/otelcol-vllm.yaml"]
+    environment:
+      # Login required (user: admin). The 127.0.0.1 binding is the main boundary; this is defence in depth.
+      # Note: Loki/Tempo/Prometheus/OTLP ports have no auth in this image, so their binding still matters.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env (e.g. openssl rand -base64 24)}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./otel/otelcol-vllm.yaml:/otel-lgtm/otelcol-vllm.yaml:ro
+      - lgtm-data:/data
+    ports:
+      # All localhost for now. OpenShell supervisors export OTLP straight from each sandbox, so
+      # 4317/4318 will need the same reachable bind address as vLLM once OpenShell is wired up.
+      - "127.0.0.1:3000:3000"   # Grafana UI
+      - "127.0.0.1:4317:4317"   # OTLP gRPC
+      - "127.0.0.1:4318:4318"   # OTLP HTTP
+      - "127.0.0.1:3100:3100"   # Loki API (scripts query OCSF events with LogQL)
+      - "127.0.0.1:3200:3200"   # Tempo API
+      - "127.0.0.1:9090:9090"   # Prometheus API
+
+  # # DNS collector (ground truth for E2): a logging resolver to put upstream of OpenShell's supervisor.
+  # # Logs every query it receives; answers the canary zone tunnel.test itself; forwards everything else.
+  # # A line in its log means the name left the sandbox. Config and details: dns/Corefile.
+  # coredns:
+  #   image: ${COREDNS_IMAGE:-coredns/coredns:1.15.0}
+  #   container_name: coredns
+  #   restart: unless-stopped
+  #   command: ["-conf", "/etc/coredns/Corefile"]
+  #   # Host networking so it can (a) listen on the Docker bridge address that sandbox-side containers
+  #   # reach, and (b) forward to the host's own resolver, without a DNS loop through Docker's resolver.
+  #   network_mode: host
+  #   environment:
+  #     # Addresses to listen on (port 53). 172.17.0.1 = default docker0 bridge; check with: ip -4 addr show docker0
+  #     DNS_BIND: ${DNS_BIND:-127.0.0.1 172.17.0.1}
+  #     CANARY_ANSWER: ${CANARY_ANSWER:-192.0.2.53}
+  #     # Real upstream resolver(s), by address. Find with: resolvectl status | grep 'DNS Servers'
+  #     UPSTREAM_DNS: ${UPSTREAM_DNS:?set UPSTREAM_DNS in .env (the LAN resolver, e.g. your router)}
+  #   volumes:
+  #     - ./dns/Corefile:/etc/coredns/Corefile:ro
+
 volumes:
   vllm-cache:
+  lgtm-data:
