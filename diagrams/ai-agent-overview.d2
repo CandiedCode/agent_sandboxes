@@ -1,0 +1,58 @@
+direction: right
+
+# Rounded corners on every box, including nested ones
+**.style.border-radius: 8
+
+user: "User\nGoal, instructions and constraints" {
+  style.fill: "#E6EFFB"
+}
+
+agent: AI Agent {
+  style.fill: "#EDE9FA"
+  direction: down
+
+  llm: "LLM / Reasoning\nUnderstand and decide"
+  planning: "Planning & Orchestration\nDetermine the next step"
+  llm -> planning
+}
+
+memory: "Memory\nContext and past information" {
+  style.fill: "#E3F2E9"
+}
+
+skills: "Skills\nReusable task instructions" {
+  style.fill: "#E3F2E9"
+}
+
+tools: "Tools\nAPIs, browser, terminal, files" {
+  style.fill: "#FFF0D8"
+}
+
+environment: "Environment\nExternal systems and data" {
+  style.fill: "#FFF0D8"
+}
+
+observation: "Observation\nResults, errors, feedback" {
+  style.fill: "#FCE8E5"
+}
+
+result: "Final Result\nAnswer or completed task" {
+  style.fill: "#E3F2E9"
+}
+
+user -> agent: Assign goal
+memory <-> agent: Read / update
+skills -> agent: Load instructions
+agent -> tools: Take action
+tools <-> environment: Interact
+tools -> observation: Return results
+observation -> agent: Evaluate and repeat {
+  style.stroke-dash: 4
+}
+agent -> result: When finished
+
+caption: "Understand → Plan → Act → Observe → Repeat" {
+  shape: text
+  near: bottom-center
+  style.font-size: 20
+}
