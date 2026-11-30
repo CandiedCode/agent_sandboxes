@@ -8,10 +8,12 @@ LAYOUT        ?= elk
 DIAGRAM_DIR   := diagrams
 DIAGRAM_OUT   := $(DIAGRAM_DIR)/out
 DIAGRAM_SRC   := $(wildcard $(DIAGRAM_DIR)/*.d2)
+DIAGRAM_STEPS := $(wildcard $(DIAGRAM_DIR)/*.steps/*.d2)
 
 
 # Render diagrams, then copy SVGs to the deck's public/ so slides can use /diagrams/<name>.svg
 .PHONY: diagrams
+diagrams: diagrams-steps
 diagrams: ## Render diagrams/*.d2 to SVG + PDF and copy the SVGs into the slide deck
 	mkdir -p $(DIAGRAM_OUT) "$(SLIDES_DIR)/public/diagrams"
 	for src in $(DIAGRAM_SRC); do \
@@ -20,6 +22,16 @@ diagrams: ## Render diagrams/*.d2 to SVG + PDF and copy the SVGs into the slide 
 		$(D2) --layout $(LAYOUT) $$src $(DIAGRAM_OUT)/$$name.pdf; \
 	done
 	cp $(DIAGRAM_OUT)/*.svg "$(SLIDES_DIR)/public/diagrams/"
+
+# Animation frames: diagrams/<name>.steps/<frame>.d2 -> /diagrams/<name>/<frame>.svg in the deck
+.PHONY: diagrams-steps
+diagrams-steps: ## Render slide animation frames from diagrams/*.steps/*.d2 (SVG only)
+	for src in $(DIAGRAM_STEPS); do \
+		name=$$(basename $$(dirname $$src) .steps); \
+		mkdir -p $(DIAGRAM_OUT)/$$name "$(SLIDES_DIR)/public/diagrams/$$name"; \
+		$(D2) --layout $(LAYOUT) $$src $(DIAGRAM_OUT)/$$name/$$(basename $$src .d2).svg; \
+		cp $(DIAGRAM_OUT)/$$name/$$(basename $$src .d2).svg "$(SLIDES_DIR)/public/diagrams/$$name/"; \
+	done
 
 .PHONY: diagrams-clean
 diagrams-clean: ## Delete rendered diagrams in diagrams/out

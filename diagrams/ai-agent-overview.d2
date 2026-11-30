@@ -1,55 +1,54 @@
-direction: right
+grid-columns: 3
+horizontal-gap: 100
 
-# Rounded corners on every box, including nested ones
 **.style.border-radius: 8
 
-user: "User\nGoal, instructions and constraints" {
-  style.fill: "#E6EFFB"
+# Left column: Memory and Skills sit beside the agent
+side: "" {
+  style.opacity: 0
+  grid-rows: 4
+  vertical-gap: 40
+  spacer_top: "" {style.opacity: 0; height: 90}
+  memory: "Memory\nContext and past information" {style.fill: "#E3F2E9"}
+  skills: "Skills\nReusable task instructions" {style.fill: "#E3F2E9"}
+  spacer_bottom: "" {style.opacity: 0; height: 90}
 }
 
-agent: AI Agent {
-  style.fill: "#EDE9FA"
-  direction: down
-
-  llm: "LLM / Reasoning\nUnderstand and decide"
-  planning: "Planning & Orchestration\nDetermine the next step"
-  llm -> planning
+# Middle column: User -> Agent -> Final Result
+mid: "" {
+  style.opacity: 0
+  grid-rows: 3
+  vertical-gap: 80
+  user: "User\nGoal, instructions and constraints" {style.fill: "#E6EFFB"}
+  agent: AI Agent {
+    style.fill: "#EDE9FA"
+    grid-rows: 2
+    vertical-gap: 20
+    llm: "LLM / Reasoning\nUnderstand and decide"
+    planning: "Planning & Orchestration\nDetermine the next step"
+  }
+  result: "Final Result\nAnswer or completed task" {style.fill: "#E3F2E9"}
 }
 
-memory: "Memory\nContext and past information" {
-  style.fill: "#E3F2E9"
+# Right column: Tools -> Environment -> Observation
+act: "" {
+  style.opacity: 0
+  grid-rows: 4
+  vertical-gap: 60
+  spacer_top: "" {style.opacity: 0; height: 60}
+  tools: "Tools\nAPIs, browser, terminal, files" {style.fill: "#FFF0D8"}
+  environment: "Environment\nExternal systems and data" {style.fill: "#FFF0D8"}
+  observation: "Observation\nResults, errors, feedback" {style.fill: "#FCE8E5"}
 }
 
-skills: "Skills\nReusable task instructions" {
-  style.fill: "#E3F2E9"
-}
-
-tools: "Tools\nAPIs, browser, terminal, files" {
-  style.fill: "#FFF0D8"
-}
-
-environment: "Environment\nExternal systems and data" {
-  style.fill: "#FFF0D8"
-}
-
-observation: "Observation\nResults, errors, feedback" {
-  style.fill: "#FCE8E5"
-}
-
-result: "Final Result\nAnswer or completed task" {
-  style.fill: "#E3F2E9"
-}
-
-user -> agent: Assign goal
-memory <-> agent: Read / update
-skills -> agent: Load instructions
-agent -> tools: Take action
-tools <-> environment: Interact
-tools -> observation: Return results
-observation -> agent: Evaluate and repeat {
-  style.stroke-dash: 4
-}
-agent -> result: When finished
+mid.user -> mid.agent: Assign goal
+side.memory <-> mid.agent: Read / update
+side.skills -> mid.agent: Load instructions
+mid.agent -> act.tools: Take action
+act.tools <-> act.environment: Interact
+act.environment -> act.observation: Return results
+act.observation -> mid.agent: Evaluate and repeat {style.stroke-dash: 4}
+mid.agent -> mid.result: When finished
 
 caption: "Understand → Plan → Act → Observe → Repeat" {
   shape: text

@@ -46,6 +46,42 @@ The last comment block of each slide will be treated as slide notes. It will be 
 -->
 
 ---
+transition: fade
+---
+
+# How an AI agent works
+
+<!--
+Frames are rendered by `make diagrams` from diagrams/ai-agent-overview.steps/*.d2.
+Each click swaps to the next frame; the boxes never move, only fade in.
+-->
+<div class="flex flex-col items-center">
+  <v-switch>
+    <template #0><img src="/diagrams/ai-agent-overview/1-goal.svg" class="h-90" /></template>
+    <template #1><img src="/diagrams/ai-agent-overview/2-understand.svg" class="h-90" /></template>
+    <template #2><img src="/diagrams/ai-agent-overview/3-act.svg" class="h-90" /></template>
+    <template #3><img src="/diagrams/ai-agent-overview/4-observe.svg" class="h-90" /></template>
+    <template #4><img src="/diagrams/ai-agent-overview/5-repeat.svg" class="h-90" /></template>
+    <template #5><img src="/diagrams/ai-agent-overview/6-finish.svg" class="h-90" /></template>
+  </v-switch>
+
+  <v-switch class="text-lg opacity-80 mt-2">
+    <template #0><b>Goal</b>: the user hands the agent a goal, instructions and constraints</template>
+    <template #1><b>Understand</b>: the agent pulls in memory and reusable skills</template>
+    <template #2><b>Act</b>: the agent calls tools that touch the outside environment</template>
+    <template #3><b>Observe</b>: results, errors and feedback come back as observations</template>
+    <template #4><b>Repeat</b>: observations feed the next reasoning step, and the loop continues</template>
+    <template #5><b>Finish</b>: when the goal is met, the agent returns a final result</template>
+  </v-switch>
+</div>
+
+<!--
+Speaker notes: walk the loop one click at a time.
+Security angle for this talk: the "Act" step is where the sandbox and network policy matter.
+Tools are the agent's only path to the environment, so that is the boundary we control.
+-->
+
+---
 transition: fade-out
 ---
 
