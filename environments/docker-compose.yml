@@ -9,7 +9,8 @@
 #   - vLLM image: latest stable release (v0.34.0). The card validated v0.27.1; set VLLM_IMAGE to that if v0.34.0 misbehaves.
 #   - GPU memory: 0.50 instead of 0.85. The Spark's 128 GB is shared by CPU and GPU, and the OpenShell gateway,
 #     sandboxes (VM driver: mem_mib each) and collectors need room too. 0.85 is only right if nothing else runs.
-#   - Context: 128K instead of the 1M default, so one full-length sequence fits in the smaller KV-cache budget.
+#   - Context: the card's validated 1M is kept. Measured on the Spark: "GPU KV cache size: 10,702,706 tokens"
+#     (vLLM v0.34.0), i.e. ~10 concurrent 1M-token sequences, because most layers are Mamba (fixed-size state).
 #   - force_nonempty_content set server-side (the card asks coding agents to send it), so every client gets it.
 #
 # Usage (on the Spark):  cp .env.example .env && docker compose up -d && docker compose logs -f vllm
@@ -40,8 +41,8 @@ services:
       - --tool-call-parser=qwen3_coder
       - --enable-auto-tool-choice
       # --- tuned for sharing the Spark with OpenShell (see header) ---
-      - --gpu-memory-utilization=${GPU_MEMORY_UTILIZATION:-0.50}
-      - --max-model-len=${MAX_MODEL_LEN:-131072}
+      - --gpu-memory-utilization=${GPU_MEMORY_UTILIZATION:-0.70}
+      - --max-model-len=${MAX_MODEL_LEN:-1048576}
       - '--default-chat-template-kwargs={"force_nonempty_content": true}'
     environment:
       HF_TOKEN: ${HF_TOKEN:-}
