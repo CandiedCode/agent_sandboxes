@@ -99,6 +99,9 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "false"
     volumes:
       - ./otel/otelcol-vllm.yaml:/otel-lgtm/otelcol-vllm.yaml:ro
+      # vLLM dashboards (Grafana > Dashboards > vLLM), adapted from vLLM's examples/observability/dashboards/grafana.
+      - ./grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/vllm.yaml:ro
+      - ./grafana/dashboards:/otel-lgtm/dashboards/vllm:ro
       - lgtm-data:/data
     ports:
       # All localhost for now. OpenShell supervisors export OTLP straight from each sandbox, so
