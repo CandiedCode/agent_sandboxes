@@ -11,3 +11,6 @@
 
 # Local-only research notes and papers
 research/
+
+# Local environment overrides (may hold tokens)
+.env

@@ -1,0 +1,19 @@
+# Overlay for the OpenTelemetry Collector inside grafana/otel-lgtm (0.41.2).
+# The collector merges this over its default /otel-lgtm/otelcol-config.yaml. Maps merge, but lists
+# are replaced, so the metrics pipeline below repeats the image's default receivers and adds vLLM.
+
+receivers:
+  # vLLM's Prometheus metrics (vllm:* - request latency, time to first token, tokens/s, KV-cache use,
+  # speculative-decoding acceptance). /metrics is outside /v1, so it needs no API key.
+  prometheus/vllm:
+    config:
+      scrape_configs:
+        - job_name: vllm
+          scrape_interval: 5s
+          static_configs:
+            - targets: ["vllm:8000"]
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp, prometheus/collector, prometheus/vllm]

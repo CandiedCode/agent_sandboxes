@@ -1,0 +1,57 @@
+# OpenShell gateway configuration for the study (OpenShell v0.1.10, schema version 2).
+# Install on the Spark (the Debian package's systemd user service reads this path):
+#   ln -sf "$PWD/environments/openshell/gateway.toml" ~/.config/openshell/gateway.toml
+#   openshell-gateway config preflight && systemctl --user restart openshell-gateway
+# Reference: docs/how-it-works/gateways/configuration.mdx in ai-openshell/openshell (tag v0.1.10).
+#
+# Not set here on purpose:
+#   - TLS / mTLS / launch-signing keys: the package's local TLS bundle (OPENSHELL_LOCAL_TLS_DIR,
+#     set by the systemd unit) is discovered automatically, including guest_tls_ca.
+#   - Telemetry: env-only; OPENSHELL_TELEMETRY_ENABLED=false goes in ~/.config/openshell/gateway.env
+#     (see gateway.env.example).
+
+[openshell]
+version = 2
+
+[openshell.gateway]
+bind_address   = "127.0.0.1:17670"   # package default, loopback only
+log_level      = "info"
+compute_driver = "docker"            # VM driver (libkrun) is the second configuration; see plan_2.md
+# Prometheus metrics for the gateway (OCSF export counters, API latency). Not 9090: otel-lgtm's
+# Prometheus uses that. No auth on this listener, so keep it on loopback.
+metrics_bind_address = "127.0.0.1:9464"
+
+[openshell.drivers.docker]
+socket_path       = "/var/run/docker.sock"
+image_pull_policy = "if_not_present"
+# Label on every sandbox container (openshell.sandbox_namespace=...), so they're easy to list:
+#   docker ps --filter label=openshell.sandbox_namespace=agent-sandboxes-study
+sandbox_label     = "agent-sandboxes-study"
+# Default, stated explicitly because it is part of what we measure: the workload container has
+# network=none and the supervisor container shares the host's network namespace. The supervisor
+# therefore reaches 127.0.0.1 services (otel-lgtm below) and resolves DNS the way the host does.
+supervisor_network_mode = "host"
+enable_bind_mounts      = false      # default; host bind mounts would undo isolation
+
+# ---------------------------------------------------------------------------------------------
+# Observability -> otel-lgtm (environments/docker-compose.yml). Supervisors run in the host
+# network namespace, so loopback endpoints are reachable from them too.
+
+# Gateway, compute-driver and supervisor spans -> Tempo (OTLP/gRPC).
+[openshell.gateway.otlp]
+endpoint     = "http://127.0.0.1:4317"
+service_name = "openshell-gateway"
+
+# OCSF security events (network/HTTP allow+deny, process, SSH, config) -> Loki, one OTLP log
+# record per event, body = full OCSF JSON. Gateway and every supervisor export these.
+# Delivery is at least once: deduplicate on ocsf.metadata.uid.
+[openshell.gateway.otlp.ocsf]
+enabled = true
+
+# Agent's own traces (model calls, tool use), relayed by the supervisor from 192.0.0.8:4318
+# inside the sandbox -> Tempo over OTLP/HTTP. Spans carry openshell.telemetry.source=agent and
+# openshell.sandbox.id. The agent is untrusted in our threat model: treat these as context only.
+[openshell.gateway.otlp.agent]
+enabled  = true
+endpoint = "http://127.0.0.1:4318"
+protocol = "http/protobuf"
