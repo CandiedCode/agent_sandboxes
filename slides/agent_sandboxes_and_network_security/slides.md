@@ -52,7 +52,7 @@ transition: fade
 # How an AI agent works
 
 <!--
-Frames are rendered by `make diagrams` from diagrams/ai-agent-overview.steps/*.d2.
+Frames are rendered by `make diagrams/render` from diagrams/ai-agent-overview.steps/*.d2.
 Each click swaps to the next frame; the boxes never move, only fade in.
 -->
 <div class="flex flex-col items-center">
