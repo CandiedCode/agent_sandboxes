@@ -1,0 +1,48 @@
+# Provider profile for the local vLLM server (environments/docker-compose.yml).
+# Based on OpenShell's providers/openai.yaml and providers/nvidia.yaml examples:
+#   https://github.com/ai-openshell/openshell/tree/main/providers
+#
+# Import it explicitly; no gateway loads it on its own:
+#   openshell profile lint   -f environments/openshell/profile.local-vllm.yaml
+#   openshell profile import -f environments/openshell/profile.local-vllm.yaml
+#   (scripts/setup.sh does this, and `openshell profile update` when it already exists)
+#
+# Client binaries:   curl, and the Hermes interpreter in hermes/Dockerfile's image. `binaries`
+#                    decides which processes may reach the endpoint; paths must match the image.
+# Credential scope:  VLLM_API_KEY (the bearer token vLLM requires, set in environments/.env),
+#                    sent as a bearer authorization header to the local vLLM endpoint only.
+#                    The agent never sees the key; the gateway injects it.
+# Endpoint access:   host.openshell.internal:8000, read-write, L7 enforced.
+#
+# Verified on OpenShell 0.1.11 (Docker driver, supervisor_network_mode=host):
+#   - vLLM published on 127.0.0.1:8000 is reachable as host.openshell.internal:8000.
+#   - Plain HTTP on port 8000 works with protocol: rest + enforcement: enforce.
+#
+# Smoke test:        openshell sandbox create --provider <name> -- \
+#                      curl -sS http://host.openshell.internal:8000/v1/models
+
+id: local-vllm
+display_name: Local vLLM (Nemotron)
+description: vLLM on the DGX Spark, OpenAI-compatible
+category: inference
+inference_capable: true
+credentials:
+  - name: api_key
+    description: vLLM bearer token (VLLM_API_KEY in environments/.env)
+    env_vars: [VLLM_API_KEY]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+discovery:
+  credentials: [api_key]
+endpoints:
+  - host: host.openshell.internal
+    port: 8000
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries:
+  - /usr/bin/curl
+  - /usr/local/bin/curl
+  # Hermes (hermes-openshell image): Python scripts are attributed to the real interpreter path.
+  - "/opt/hermes/tools/python-*/bin/python3*"

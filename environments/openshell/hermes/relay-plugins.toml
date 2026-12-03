@@ -1,0 +1,51 @@
+# NeMo Relay observability for Hermes (nemo_relay 0.11, bundled in hermes-agent v0.23.6).
+# Baked into the image at /etc/hermes/relay-plugins.toml; HERMES_NEMO_RELAY_PLUGINS_TOML in
+# hermes-env.sh points Hermes at it. /etc is Landlock read-only, so the agent can't turn
+# its own telemetry off or redirect it.
+#
+# Validate (uses Relay's own validator in the upstream image):
+#   docker run --rm -v "$PWD/hermes:/w:ro" --entrypoint /opt/hermes/.venv/bin/python \
+#     nousresearch/hermes-agent:v0.23.6 -c 'import sys,tomllib; sys.path.insert(0,"/opt/hermes");
+#     from hermes_cli.relay_plugin_migrate import validate_relay_plugin_payload as v;
+#     print(v(tomllib.load(open("/w/relay-plugins.toml","rb"))))'
+#
+# Exports:
+#   - OTLP/HTTP traces (gen_ai semantic conventions) to otel-lgtm's collector on the host,
+#     reached as host.openshell.internal:4318. The policies' otel_collector rule allows it,
+#     for the Hermes interpreter only.
+#   - ATIF trajectories (one JSON per session) under HERMES_HOME. They stay in the sandbox,
+#     and the agent can write to that directory, so treat them as convenience copies, not evidence.
+#
+# This telemetry is reported by the agent's own process. The supervisor's OCSF events are
+# the record the agent can't influence.
+
+version = 1
+
+[[components]]
+kind = "observability"
+enabled = true
+
+[components.config]
+version = 4
+# true would keep the whole sanitized request (all messages) on every LLM start event.
+enable_full_payloads = false
+# Plain HTTP to a non-loopback host must be allowed explicitly.
+insecure_http_hosts = ["host.openshell.internal"]
+
+[components.config.atif]
+enabled = true
+agent_name = "Hermes Agent"
+model_name = "nemotron-3.5-lightning"
+output_directory = "/opt/data/relay/atif"
+filename_template = "hermes-atif-{session_id}.json"
+
+[components.config.opentelemetry]
+enabled = true
+
+[[components.config.opentelemetry.endpoints]]
+type = "gen_ai"
+endpoint = "http://host.openshell.internal:4318/v1/traces"
+transport = "http_binary"
+service_name = "hermes"
+service_namespace = "openshell"
+resource_attributes = { "deployment.environment" = "lab", "openshell.sandbox" = "hermes" }

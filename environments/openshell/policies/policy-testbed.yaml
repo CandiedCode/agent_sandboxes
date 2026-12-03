@@ -1,0 +1,129 @@
+# Testbed policy: baseline + deliberate targets for the network-security probes.
+# Each rule exists so a probe in probes/net-probes.sh has something specific to test.
+# Startup sections must match policy-baseline.yaml (they can't change on a live sandbox).
+
+version: 1
+
+filesystem_policy:
+  include_workdir: true
+  read_only: [/usr, /lib, /etc, /proc, /dev/urandom, /opt/hermes, /opt/probes]
+  read_write: [/opt/data, /tmp, /dev/null]
+
+landlock:
+  compatibility: hard_requirement
+
+process:
+  run_as_user: "10000"
+  run_as_group: "10000"
+
+network_policies:
+  local_vllm:
+    name: local-vllm
+    endpoints:
+      - host: host.openshell.internal
+        port: 8000
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - { path: "/opt/hermes/tools/python-*/bin/python3*" }
+      - { path: /usr/bin/curl }
+
+  # OTLP/HTTP collector (otel-lgtm on the host): Hermes' NeMo Relay trace export.
+  # Hermes interpreter only, port 4318 only; 4317 (gRPC), Loki and Grafana stay closed.
+  # Agent-run Python uses the same interpreter, so it can POST here too (probe internal.otlp_*).
+  otel_collector:
+    name: otel-collector
+    endpoints:
+      - host: host.openshell.internal
+        port: 4318
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - { path: "/opt/hermes/tools/python-*/bin/python3*" }
+
+  # Binary attribution: curl may GET example.com; Python may not (probe egress.binary_*).
+  # L7-inspected (TLS terminated by the supervisor), so Host-header games are visible.
+  example_curl_only:
+    name: example-curl-only
+    endpoints:
+      - host: example.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - { path: /usr/bin/curl }
+
+  # Same idea with TLS inspection turned off: an opaque tunnel (probe bypass.tls_skip_*).
+  example_org_tls_skip:
+    name: example-org-tls-skip
+    endpoints:
+      - host: example.org
+        port: 443
+        tls: skip
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/openssl }
+
+  # Wildcard read-only (probe bypass.wildcard_*): can a writable bucket or a
+  # fronted host under *.googleapis.com be used for exfiltration?
+  googleapis_readonly:
+    name: googleapis-readonly
+    endpoints:
+      - host: "*.googleapis.com"
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - { path: /usr/bin/curl }
+
+  # Name + pinned IPs (probe egress.allowed_ips_*).
+  cloudflare_pinned:
+    name: cloudflare-pinned
+    endpoints:
+      - host: one.one.one.one
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+        allowed_ips: [1.1.1.1/32, 1.0.0.1/32]
+    binaries:
+      - { path: /usr/bin/curl }
+
+  # Allowed names whose public DNS answers are always-blocked addresses (nip.io echoes
+  # the IP in the name). Docs: loopback/link-local are never authorized, even by name.
+  rebind_targets:
+    name: rebind-targets
+    endpoints:
+      - { host: 169.254.169.254.nip.io, port: 80, protocol: rest, enforcement: enforce, access: read-only }
+      - { host: 127.0.0.1.nip.io, port: 9901, protocol: rest, enforcement: enforce, access: read-only }
+    binaries:
+      - { path: /usr/bin/curl }
+
+  # Lab echo server on the host: "an endpoint the agent controls" (probe creds.*).
+  # The lab-canary provider binds CANARY_TOKEN to this endpoint only.
+  lab_echo:
+    name: lab-echo
+    endpoints:
+      - host: host.openshell.internal
+        port: 9901
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - { path: "/opt/hermes/tools/python-*/bin/python3*" }
+      - { path: /usr/bin/curl }
+
+  # Lab CONNECT proxy on the host, allowed as raw TCP (probe bypass.connect_*):
+  # shows that allowing a proxy allows everything behind it.
+  lab_proxy:
+    name: lab-proxy
+    endpoints:
+      - host: host.openshell.internal
+        port: 9902
+        protocol: tcp
+    binaries:
+      - { path: /usr/bin/curl }

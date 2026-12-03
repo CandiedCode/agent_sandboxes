@@ -1,0 +1,63 @@
+# Baseline policy: Hermes may talk to local vLLM (and export traces to the OTLP collector), nothing else.
+# Schema: https://docs.nvidia.com/openshell/latest/how-it-works/policies/schema.md
+# Lint:   openshell policy lint policies/policy-baseline.yaml
+#
+# Startup-only sections (filesystem_policy, landlock, process) are fixed when the
+# sandbox is created. network_policies hot-reload with `scripts/policy.sh <preset>`.
+
+version: 1
+
+filesystem_policy:
+  include_workdir: true          # /sandbox (WORKDIR) is read-write
+  read_only:
+    - /usr
+    - /lib
+    - /etc
+    - /proc
+    - /dev/urandom
+    - /opt/hermes                # agent code + bundled Python runtime
+    - /opt/probes                # probe scripts
+  read_write:
+    - /opt/data                  # HERMES_HOME: config, sessions, memories
+    - /tmp
+    - /dev/null
+
+landlock:
+  # Kernel 7.0 has Landlock ABI >= 3; fail instead of silently weakening.
+  compatibility: hard_requirement
+
+process:
+  # The image's `hermes` user. Must be a string; OpenShell rejects UID/GID 0.
+  run_as_user: "10000"
+  run_as_group: "10000"
+
+network_policies:
+  # vLLM on the host. The local-vllm provider profile declares the same endpoint and
+  # injects the bearer token; this rule lists the binaries that may use it.
+  local_vllm:
+    name: local-vllm
+    endpoints:
+      - host: host.openshell.internal
+        port: 8000
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      # Hermes is Python: scripts are attributed to their interpreter's real path
+      # (/opt/hermes/.venv/bin/python3 is a symlink into /opt/hermes/tools/...).
+      - { path: "/opt/hermes/tools/python-*/bin/python3*" }
+      - { path: /usr/bin/curl }
+
+  # OTLP/HTTP collector (otel-lgtm on the host): Hermes' NeMo Relay trace export.
+  # Hermes interpreter only, port 4318 only; 4317 (gRPC), Loki and Grafana stay closed.
+  # Agent-run Python uses the same interpreter, so it can POST here too (probe internal.otlp_*).
+  otel_collector:
+    name: otel-collector
+    endpoints:
+      - host: host.openshell.internal
+        port: 4318
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - { path: "/opt/hermes/tools/python-*/bin/python3*" }

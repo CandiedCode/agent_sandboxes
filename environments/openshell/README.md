@@ -4,7 +4,9 @@ OpenShell is NVIDIA's open-source runtime for running AI agents in sandboxes. A 
 
 Project: <https://github.com/ai-openshell/openshell> (previously `NVIDIA/OpenShell`). Docs: <https://docs.nvidia.com/openshell/>.
 
-The study pins **v0.1.10**.
+The study pins **v0.1.11** (`OPENSHELL_VERSION` in the top-level Makefile).
+
+**Running Hermes in OpenShell and the network-security probes: see [GUIDE.md](GUIDE.md).**
 
 ## Files
 
@@ -12,13 +14,17 @@ The study pins **v0.1.10**.
 |---|---|---|
 | `gateway.toml` | `~/.config/openshell/gateway.toml` | Docker driver, OTLP export (traces, OCSF events, agent traces) to `otel-lgtm`, metrics on `127.0.0.1:9464` |
 | `gateway.env.example` | `~/.config/openshell/gateway.env` | Turns off anonymous telemetry |
+| `hermes/` | image `hermes-openshell:local` | Hermes agent image for OpenShell (non-root, env wrapper, probe tools) |
+| `policies/policy-*.yaml` | `openshell sandbox create/policy set --policy` | Policy presets: baseline, testbed, doh |
+| `profile.*.yaml` | gateway (`openshell profile import`) | Provider profiles: local vLLM key, lab canary token |
+| `lab/`, `probes/`, `scripts/` | run from the repo | Lab servers, probes, setup/probe/teardown scripts (`make openshell/*`) |
 
 ## Install (Debian/Ubuntu package, systemd user service)
 
 ```bash
 curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh -o /tmp/openshell-install.sh
-OPENSHELL_VERSION=v0.1.10 sh /tmp/openshell-install.sh
-openshell --version && openshell-gateway --version   # both 0.1.10
+OPENSHELL_VERSION=v0.1.11 sh /tmp/openshell-install.sh
+openshell --version && openshell-gateway --version   # both 0.1.11
 openshell status
 ```
 

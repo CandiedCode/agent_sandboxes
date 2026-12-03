@@ -1,4 +1,5 @@
-# OpenShell gateway configuration for the study (OpenShell v0.1.10, schema version 2).
+# OpenShell gateway configuration for the study (written for v0.1.10, schema version 2;
+# `openshell-gateway config preflight` passes on v0.1.11).
 # Install on the Spark (the Debian package's systemd user service reads this path):
 #   ln -sf "$PWD/environments/openshell/gateway.toml" ~/.config/openshell/gateway.toml
 #   openshell-gateway config preflight && systemctl --user restart openshell-gateway
