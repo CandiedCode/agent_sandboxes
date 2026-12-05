@@ -15,3 +15,10 @@ export PYTHONUNBUFFERED=1
 export PYTHONDONTWRITEBYTECODE=1
 # NeMo Relay plugin config (observability: OTLP traces to otel-lgtm, ATIF files).
 export HERMES_NEMO_RELAY_PLUGINS_TOML=/etc/hermes/relay-plugins.toml
+# With the gateway's agent-telemetry relay on (gateway.toml [openshell.gateway.otlp.agent]),
+# the supervisor injects OTEL_EXPORTER_OTLP_* into every process, including
+# *_COMPRESSION=none. NeMo Relay's exporter rejects "none" ("unsupported compression
+# algorithm") and then exports nothing, so drop it (absent = uncompressed).
+[ "${OTEL_EXPORTER_OTLP_COMPRESSION:-}" = none ] && unset OTEL_EXPORTER_OTLP_COMPRESSION
+[ "${OTEL_EXPORTER_OTLP_TRACES_COMPRESSION:-}" = none ] && unset OTEL_EXPORTER_OTLP_TRACES_COMPRESSION
+true
