@@ -1,0 +1,23 @@
+# OpenShell test suites (make openshell/behave-install). Pinned; verified 2026-12-04.
+# Not a distributable package: `pip install .` only installs the dependencies below.
+[project]
+name = "openshell-tests"
+version = "0.1.0"
+description = "OpenShell sandbox test suites (behave scenarios)"
+requires-python = ">=3.10"
+dependencies = [
+    "behave==1.3.3",
+]
+
+[project.optional-dependencies]
+# Agent-prompt evaluation (tests/agent, make openshell/eval): pip install 'tests/[agent]'
+agent = [
+    "deepeval==4.3.7",
+]
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = []
