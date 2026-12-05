@@ -12,6 +12,7 @@ SANDBOX="${SANDBOX:-hermes}"
 IMAGE="${IMAGE:-hermes-openshell:local}"
 HERMES_IMAGE="${HERMES_IMAGE:-nousresearch/hermes-agent:v0.23.6}"
 POLICY="${POLICY:-testbed}"                    # baseline | testbed | doh | path/to/file.yaml
+HERMES_SERVICES="${HERMES_SERVICES:-on}"       # on: supervised gateway + dashboard; off: sleep infinity
 
 VLLM_PROVIDER="${VLLM_PROVIDER:-local-vllm}"
 CANARY_PROVIDER="${CANARY_PROVIDER:-lab-canary}"
@@ -125,4 +126,38 @@ canary_token() {
   mkdir -p "$LAB_DIR"
   [[ -s "$LAB_DIR/canary-token" ]] || (umask 077 && printf 'canary-%s\n' "$(openssl rand -hex 16)" >"$LAB_DIR/canary-token")
   tr -d '\n' <"$LAB_DIR/canary-token"
+}
+
+# OCSF events (full JSON, one per line) from Loki since epoch second $1, written to $2. Needs
+# the gateway config's OCSF export (scripts/gateway-config.sh). LOKI=0 skips it; LOKI_URL and
+# LOKI_QUERY override the defaults.
+loki_ocsf() {
+  [[ "${LOKI:-1}" == 1 ]] || return 0
+  sleep "${LOKI_DELAY:-5}"   # export is batched; give the last events time to arrive
+  python3 -I "$OS_DIR/scripts/loki-ocsf.py" "$1" "$2" \
+    || { warn "Loki query failed (is otel-lgtm up? make openshell/gateway-config)"; rm -f "$2"; }
+}
+
+# Grafana region annotation from epoch second $1 to $2 with text $3 and tags $4... (always also
+# tagged openshell-test), shown on the OpenShell dashboard. Best effort: a failure only warns,
+# once per run. GRAFANA_ANNOTATE=0 skips; GRAFANA_URL overrides. Logs in as admin with
+# GRAFANA_ADMIN_PASSWORD from environments/.env, passed to curl on stdin (not in argv).
+GRAFANA_WARNED=0
+grafana_annotate() {
+  [[ "${GRAFANA_ANNOTATE:-1}" == 1 ]] || return 0
+  local from="$1" to="$2" text="$3" pw body
+  shift 3
+  pw="$(env_get GRAFANA_ADMIN_PASSWORD)"
+  [[ -n "$pw" ]] || return 0
+  body="$(python3 -I -c 'import json, sys
+f, t, text, *tags = sys.argv[1:]
+print(json.dumps({"time": int(f) * 1000, "timeEnd": int(t) * 1000, "text": text,
+                  "tags": ["openshell-test", *tags]}))' "$from" "$to" "$text" "$@")"
+  if ! curl -sS -f -m 5 -K - -H 'Content-Type: application/json' -d "$body" \
+      "${GRAFANA_URL:-http://127.0.0.1:3000}/api/annotations" >/dev/null 2>&1 \
+      <<<"user = \"admin:${pw//\"/\\\"}\""; then
+    if [[ "$GRAFANA_WARNED" == 0 ]]; then warn "Grafana annotation failed (GRAFANA_ANNOTATE=0 to skip)"; fi
+    GRAFANA_WARNED=1
+  fi
+  return 0
 }

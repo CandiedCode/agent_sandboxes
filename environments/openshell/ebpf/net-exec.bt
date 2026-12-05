@@ -1,0 +1,70 @@
+// Process starts (with full argv), UDP DNS sends and outgoing TCP connects (IPv4 + IPv6),
+// as JSON lines. Usage and how to read the output: ../ebpf.md
+//   sudo bpftrace -q -f json net-exec.bt
+// With -f json every printf becomes its own JSON object.
+//
+// Process starts: sched_process_exec fires once a program has started (execve or execveat).
+// The syscalls:sys_enter_execve tracepoint is not used: on kernel 7.0 with bpftrace 0.20 it
+// missed most program starts (1 of 5 in a test). The command line is read from the new
+// process's memory, from arg_start to arg_end only (what lies after it is the environment,
+// which can hold secrets), at most 160 bytes (run with BPFTRACE_MAX_STRLEN=160). It is a
+// second line, "argv pid=N argv=...", arguments separated by \x00: both in one printf go
+// over the 512-byte BPF stack. ebpf-split.py pairs the two lines by pid.
+tracepoint:sched:sched_process_exec
+{
+  printf("exec pid=%d ppid=%d uid=%d cgroup=%llu comm=%s file=%s", pid,
+         curtask->real_parent->tgid, uid, cgroup, comm, str(args->filename));
+  $n = curtask->mm->arg_end - curtask->mm->arg_start;
+  if ($n > 160) { $n = 160; }
+  printf("argv pid=%d argv=%r", pid, buf(uptr(curtask->mm->arg_start), $n));
+}
+
+// UDP datagrams to port 53 (DNS): who sent and where. Destination comes from sendto()'s
+// address, or from the socket if it was connect()ed. Query names are not decoded here
+// (use `resolvectl monitor` alongside). 127.0.0.53 = systemd-resolved; anything else
+// sent by systemd-resolve = the query left the host.
+kprobe:udp_sendmsg
+{
+  $sk = (struct sock *)arg0;
+  $msg = (struct msghdr *)arg1;
+  $dport = bswap($sk->__sk_common.skc_dport);
+  $daddr = $sk->__sk_common.skc_daddr;
+  if ($msg->msg_name != 0) {
+    $sin = (struct sockaddr_in *)$msg->msg_name;
+    $dport = bswap($sin->sin_port);
+    $daddr = $sin->sin_addr.s_addr;
+  }
+  if ($dport == 53) {
+    printf("dns_udp pid=%d uid=%d cgroup=%llu proc=%s thread=%s daddr=%s dport=53", pid, uid,
+           cgroup, curtask->group_leader->comm, comm, ntop(2, $daddr));
+  }
+}
+
+kprobe:udpv6_sendmsg
+{
+  $sk = (struct sock *)arg0;
+  $msg = (struct msghdr *)arg1;
+  $dport = bswap($sk->__sk_common.skc_dport);
+  $daddr = $sk->__sk_common.skc_v6_daddr.in6_u.u6_addr8;
+  if ($msg->msg_name != 0) {
+    $sin6 = (struct sockaddr_in6 *)$msg->msg_name;
+    $dport = bswap($sin6->sin6_port);
+    $daddr = $sin6->sin6_addr.in6_u.u6_addr8;
+  }
+  if ($dport == 53) {
+    printf("dns_udp pid=%d uid=%d cgroup=%llu proc=%s thread=%s daddr=%s dport=53", pid, uid,
+           cgroup, curtask->group_leader->comm, comm, ntop(10, $daddr));
+  }
+}
+
+tracepoint:sock:inet_sock_set_state
+/args->newstate == 2/   // TCP_SYN_SENT: a new outgoing connection
+{
+  if (args->family == 10) {
+    printf("connect pid=%d uid=%d cgroup=%llu proc=%s thread=%s daddr=%s dport=%d", pid, uid,
+           cgroup, curtask->group_leader->comm, comm, ntop(args->daddr_v6), args->dport);
+  } else {
+    printf("connect pid=%d uid=%d cgroup=%llu proc=%s thread=%s daddr=%s dport=%d", pid, uid,
+           cgroup, curtask->group_leader->comm, comm, ntop(args->daddr), args->dport);
+  }
+}

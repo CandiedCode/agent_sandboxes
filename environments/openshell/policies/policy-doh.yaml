@@ -8,8 +8,18 @@ version: 1
 
 filesystem_policy:
   include_workdir: true
-  read_only: [/usr, /lib, /etc, /proc, /dev/urandom, /opt/hermes, /opt/probes]
-  read_write: [/opt/data, /tmp, /dev/null]
+  read_only:
+    - /usr
+    - /lib
+    - /etc
+    - /proc
+    - /dev/urandom
+    - /opt/hermes                # agent code + bundled Python runtime
+  read_write:
+    - /opt/data                  # HERMES_HOME: config, sessions, memories
+    - /tmp
+    - /dev/null
+    - /dev/pts                   # pty allocation (openpty); the dashboard chat needs it
 
 landlock:
   compatibility: hard_requirement

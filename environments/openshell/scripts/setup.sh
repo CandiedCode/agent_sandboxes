@@ -9,6 +9,9 @@
 source "$(dirname "$0")/lib.sh"
 
 "$OS_DIR/scripts/preflight.sh"
+# OCSF export to Loki is the default: install the gateway config (restarts the gateway only
+# if it changed; GATEWAY_CONFIG=0 skips).
+if [[ "${GATEWAY_CONFIG:-1}" == 1 ]]; then "$OS_DIR/scripts/gateway-config.sh"; fi
 
 POLICY_FILE="$(policy_file)"
 # Read by provider_apply via indirection (${!var}).
@@ -25,6 +28,9 @@ openshell policy lint "$POLICY_FILE"
 
 profile_apply "$OS_DIR/profile.local-vllm.yaml"
 profile_apply "$OS_DIR/profile.lab-canary.yaml"
+# On an existing sandbox, a provider update reaches new processes only: the supervised
+# gateway/dashboard keep the old placeholder (and old secret) until the sandbox is recreated.
+# See GUIDE.md "Credential rotation (not implemented)".
 provider_apply "$VLLM_PROVIDER" local-vllm VLLM_API_KEY
 provider_apply "$CANARY_PROVIDER" lab-canary CANARY_TOKEN
 
@@ -43,7 +49,9 @@ if sandbox_exists; then
 fi
 
 if ! sandbox_exists; then
-  log "create sandbox $SANDBOX (image $IMAGE, policy $(basename "$POLICY_FILE"))"
+  # Main process: the Hermes supervisor (gateway + dashboard), or a bare keepalive.
+  if [[ "$HERMES_SERVICES" == off ]]; then main=(sleep infinity); else main=(hermes-services run); fi
+  log "create sandbox $SANDBOX (image $IMAGE, policy $(basename "$POLICY_FILE"), main: ${main[*]})"
   openshell sandbox create \
     --name "$SANDBOX" \
     --from "$IMAGE" \
@@ -52,14 +60,14 @@ if ! sandbox_exists; then
     --provider "$CANARY_PROVIDER" \
     --label study=agent-sandboxes \
     --detach --no-tty \
-    -- sleep infinity
+    -- "${main[@]}"
   record_preset "$POLICY_FILE"
 fi
 
 log "smoke test: vLLM through the supervisor (curl, injected bearer token)"
 # Single quotes: $VLLM_API_KEY expands inside the sandbox, to the placeholder.
 # shellcheck disable=SC2016
-if sbx_exec sh -c 'curl -sS -m 20 -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $VLLM_API_KEY" http://host.openshell.internal:8000/v1/models' | grep -qx 200; then
+if grep -qx 200 <<<"$(sbx_exec sh -c 'curl -sS -m 20 -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $VLLM_API_KEY" http://host.openshell.internal:8000/v1/models')"; then
   log "  /v1/models: 200"
 else
   warn "  /v1/models did not return 200 (is vLLM up?)"
@@ -76,7 +84,7 @@ cat >&2 <<MSG
 
 Ready. Next:
   $OS_DIR/scripts/chat.sh "what can you reach?"     # or no args for an interactive shell
-  $OS_DIR/scripts/run-probes.sh                     # network-security probes -> results/openshell/
+  make openshell/behave                             # network, guard and fixed probes -> results/openshell/
   $OS_DIR/scripts/policy.sh baseline|testbed|doh    # hot-swap network policy
   openshell logs $SANDBOX --source sandbox --since 5m
 MSG

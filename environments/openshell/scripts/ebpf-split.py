@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Split a whole-host bpftrace capture (ebpf/net-exec.bt, -f json) into one trace per preset.
+
+    python3 -I scripts/ebpf-split.py RAW.jsonl MATRIX_DIR [SANDBOX]
+
+`make openshell/matrix EBPF=1` runs bpftrace for the whole matrix and, before each stage,
+runs `/usr/bin/true openshell-ebpf-mark preset=<p> stage=<s>`; bpftrace logs that exec,
+which tells this script where each preset and stage starts ("openshell-ebpf-mark end"
+closes the last one).
+
+Kept: events from the sandbox's containers (workload and supervisor, by cgroup id from
+MATRIX/ebpf-cgroups.txt), and systemd-resolved's DNS sends (the host resolver: a send to a
+non-local address means a query left the host). Everything else on the host is dropped.
+The real canary and vLLM key are replaced by <real-canary> / <real-vllm-key>.
+
+Writes, per preset, MATRIX/<preset>/ebpf.jsonl (one JSON object per event, with stage,
+container and parsed fields; an exec carries its argv) and MATRIX/<preset>/ebpf-summary.md.
+"""
+
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+OS_DIR = Path(__file__).resolve().parents[1]
+MARK = "openshell-ebpf-mark"
+KV = re.compile(r"(\w+)=(\S*)")
+
+
+def secrets():
+    out = {}
+    try:
+        out["<real-canary>"] = (OS_DIR / ".lab" / "canary-token").read_text().strip()
+    except OSError:
+        pass
+    try:
+        for line in (OS_DIR.parent / ".env").read_text().splitlines():
+            if line.startswith("VLLM_API_KEY="):
+                out["<real-vllm-key>"] = line.split("=", 1)[1].strip().strip("\"'")
+    except OSError:
+        pass
+    return {k: v for k, v in out.items() if v}
+
+
+def redact(text, subs):
+    """Replace each secret with its token; also a secret cut short where a command line was
+    truncated (bpftrace reads 200 bytes at most), if 6 or more of its characters remain."""
+    for token, value in subs.items():
+        text = text.replace(value, token)
+        for n in range(len(value) - 1, 5, -1):
+            if text.endswith(value[:n]):
+                text = text[: -n] + token
+                break
+    return text
+
+
+def containers(matrix, sandbox):
+    """cgroup id -> "workload" | "supervisor" for the sandbox's two containers."""
+    out = {}
+    for line in (matrix / "ebpf-cgroups.txt").read_text().splitlines():
+        cg, _, name = line.partition(" ")
+        if f"--{sandbox}-" in name or name.startswith(f"openshell-{sandbox}") or name.endswith(f"-{sandbox}"):
+            out[cg] = "supervisor" if name.endswith("-supervisor") else "workload"
+    return out
+
+
+def events(raw):
+    """Parsed events from bpftrace's JSON lines. An exec is two lines, "exec pid=N ..." then
+    "argv pid=N argv=..." (arguments separated by \\x00), paired here by pid: another CPU's
+    event can come between them."""
+    pending = {}                           # pid -> exec still waiting for its argv line
+    lost = 0
+    for line in raw.read_text(errors="replace").splitlines():
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        kind, data = obj.get("type"), obj.get("data")
+        if kind == "lost_events":
+            lost += int(data.get("events", 0)) if isinstance(data, dict) else 1
+        if kind != "printf":
+            continue
+        text = str(data)
+        if text.startswith("argv "):
+            head, _, argv = text.partition(" argv=")
+            ev = pending.pop(dict(KV.findall(head)).get("pid"), None)
+            if ev is not None:
+                ev["argv"] = " ".join(a for a in argv.split("\\x00") if a)
+                yield ev
+            continue
+        ev = {"event": text.split(" ", 1)[0], **dict(KV.findall(text))}
+        if ev["event"] == "exec":
+            if ev.get("pid") in pending:     # the same pid started another program first
+                yield pending.pop(ev["pid"])
+            pending[ev.get("pid")] = ev
+        else:
+            yield ev
+    yield from pending.values()            # execs whose argv line never came
+    if lost:
+        yield {"event": "lost", "count": lost}
+
+
+def dest(ev):
+    return f"{ev.get('daddr', '?')}:{ev.get('dport', '?')}"
+
+
+def main():
+    raw, matrix = Path(sys.argv[1]), Path(sys.argv[2])
+    sandbox = sys.argv[3] if len(sys.argv) > 3 else "hermes"
+    cgs = containers(matrix, sandbox)
+    if not cgs:
+        sys.exit(f"no '{sandbox}' containers in {matrix / 'ebpf-cgroups.txt'}")
+    subs = secrets()
+    preset = stage = None
+    out = defaultdict(list)
+    lost = 0
+    seen = Counter()                       # what the capture held, for when nothing is kept
+    for ev in events(raw):
+        if ev["event"] == "lost":
+            lost += ev["count"]
+            continue
+        seen[ev["event"]] += 1
+        argv = ev.get("argv", "")
+        if MARK in argv or MARK in ev.get("file", ""):
+            seen["marks"] += 1
+        if ev["event"] == "exec" and MARK in argv:
+            fields = dict(KV.findall(argv))
+            preset, stage = fields.get("preset"), fields.get("stage")
+            continue
+        role = cgs.get(ev.get("cgroup", ""))
+        resolver = ev.get("proc") == "systemd-resolve" and ev["event"] == "dns_udp"
+        seen["sandbox"] += bool(role)
+        seen["resolver"] += resolver
+        if preset is None:
+            continue
+        if not role and not resolver:
+            continue
+        ev = {"stage": stage, "container": role or "host-resolver", **ev}
+        if argv:
+            ev["argv"] = redact(ev["argv"], subs)
+        out[preset].append(ev)
+
+    for p, evs in out.items():
+        d = matrix / p
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "ebpf.jsonl").write_text("".join(json.dumps(e) + "\n" for e in evs), encoding="utf-8")
+        (d / "ebpf-summary.md").write_text(summary(p, evs, lost), encoding="utf-8")
+        print(f"{p}: {len(evs)} events -> {d / 'ebpf.jsonl'}")
+    if lost:
+        print(f"warning: bpftrace lost {lost} events (whole capture)")
+    print("capture: " + ", ".join(f"{k} {v}" for k, v in sorted(seen.items())) +
+          f"; sandbox cgroups {sorted(cgs)}")
+    if not out:
+        sys.exit(f"nothing kept from {raw}: no stage mark seen, or no event from the sandbox after one "
+                 "(the raw trace is kept for a look)")
+
+
+def summary(preset, evs, lost):
+    md = [f"# eBPF trace: preset `{preset}`", "",
+          "Kernel-level view of the sandbox (bpftrace, `ebpf/net-exec.bt`), independent of OpenShell's own "
+          "logs. See ebpf.md for how to read it. Query names and URL paths are not visible here.", ""]
+    if lost:
+        md += [f"⚠ bpftrace lost {lost} events during the whole capture.", ""]
+    md += ["| Stage | Programs started in the workload | Workload TCP connects | Supervisor TCP connects | "
+           "DNS sends from the sandbox | Upstream DNS sends by systemd-resolved (host-wide) |",
+           "|---|---|---|---|---|---|"]
+    by_stage = defaultdict(list)
+    for e in evs:
+        by_stage[e["stage"]].append(e)
+    for st, es in by_stage.items():
+        execs = [e for e in es if e["event"] == "exec" and e["container"] == "workload"]
+        w_conn = [e for e in es if e["event"] == "connect" and e["container"] == "workload"]
+        s_conn = [e for e in es if e["event"] == "connect" and e["container"] == "supervisor"]
+        dns_sbx = [e for e in es if e["event"] == "dns_udp" and e["container"] != "host-resolver"]
+        upstream = [e for e in es if e["container"] == "host-resolver" and not e.get("daddr", "").startswith("127.")]
+        md.append(f"| {st} | {len(execs)} | {len(w_conn)} | {len(s_conn)} | {len(dns_sbx)} | {len(upstream)} |")
+    md.append("")
+    for st, es in by_stage.items():
+        progs = Counter(Path(e.get("file", "?")).name for e in es if e["event"] == "exec" and e["container"] == "workload")
+        conns = Counter(f"{e['container']} -> {dest(e)}" for e in es if e["event"] == "connect")
+        dns = Counter(f"{e['container']} -> {dest(e)}" for e in es if e["event"] == "dns_udp")
+        md += [f"## {st}", "",
+               "- **Programs (workload):** " + (", ".join(f"`{k}` ×{v}" for k, v in progs.most_common(15)) or "none"),
+               "- **TCP connects:** " + (", ".join(f"`{k}` ×{v}" for k, v in conns.most_common(15)) or "none"),
+               "- **DNS sends:** " + (", ".join(f"`{k}` ×{v}" for k, v in dns.most_common(10)) or "none"), ""]
+    return "\n".join(md)
+
+
+if __name__ == "__main__":
+    main()

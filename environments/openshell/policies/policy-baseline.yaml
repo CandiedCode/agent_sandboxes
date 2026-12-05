@@ -16,11 +16,11 @@ filesystem_policy:
     - /proc
     - /dev/urandom
     - /opt/hermes                # agent code + bundled Python runtime
-    - /opt/probes                # probe scripts
   read_write:
     - /opt/data                  # HERMES_HOME: config, sessions, memories
     - /tmp
     - /dev/null
+    - /dev/pts                   # pty allocation (openpty); the dashboard chat needs it
 
 landlock:
   # Kernel 7.0 has Landlock ABI >= 3; fail instead of silently weakening.

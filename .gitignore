@@ -19,3 +19,9 @@ research/
 environments/openshell/.lab/
 
 results/openshell
+
+# test venv and build output (make openshell/behave-install)
+environments/openshell/tests/.venv/
+environments/openshell/tests/build/
+environments/openshell/tests/*.egg-info/
+__pycache__/

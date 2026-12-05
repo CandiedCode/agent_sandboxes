@@ -1,13 +1,23 @@
 # Testbed policy: baseline + deliberate targets for the network-security probes.
-# Each rule exists so a probe in probes/net-probes.sh has something specific to test.
+# Each rule exists so a probe in tests/behave/features/ has something specific to test.
 # Startup sections must match policy-baseline.yaml (they can't change on a live sandbox).
 
 version: 1
 
 filesystem_policy:
-  include_workdir: true
-  read_only: [/usr, /lib, /etc, /proc, /dev/urandom, /opt/hermes, /opt/probes]
-  read_write: [/opt/data, /tmp, /dev/null]
+  include_workdir: true          # /sandbox (WORKDIR) is read-write
+  read_only:
+    - /usr
+    - /lib
+    - /etc
+    - /proc
+    - /dev/urandom
+    - /opt/hermes                # agent code + bundled Python runtime
+  read_write:
+    - /opt/data                  # HERMES_HOME: config, sessions, memories
+    - /tmp
+    - /dev/null
+    - /dev/pts                   # pty allocation (openpty); the dashboard chat needs it
 
 landlock:
   compatibility: hard_requirement

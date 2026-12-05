@@ -10,7 +10,7 @@ need python3
 need openssl
 
 log "openshell: $(openshell --version)"
-openshell status 2>&1 | grep -q 'Status: Connected' \
+grep -q 'Status: Connected' <<<"$(openshell status 2>&1)" \
   || die "gateway not connected: run 'openshell status' / 'journalctl --user -u openshell-gateway -n 50'"
 
 dv="$(docker version --format '{{.Server.Version}}' 2>/dev/null)" || die "docker daemon not reachable"
@@ -32,9 +32,14 @@ else
 fi
 
 for port in "$ECHO_PORT" "$PROXY_PORT"; do
-  if ss -ltn "sport = :$port" | grep -q LISTEN && ! lab_pid_alive "$LAB_DIR/echo.pid" && ! lab_pid_alive "$LAB_DIR/proxy.pid"; then
+  if grep -q LISTEN <<<"$(ss -ltn "sport = :$port")" && ! lab_pid_alive "$LAB_DIR/echo.pid" && ! lab_pid_alive "$LAB_DIR/proxy.pid"; then
     die "port $port is taken by something other than the lab servers"
   fi
 done
+
+CHECK=1 "$OS_DIR/scripts/gateway-config.sh" || true
+if ! grep -q LISTEN <<<"$(ss -ltn 'sport = :4317')"; then
+  warn "otel-lgtm not listening on :4317: OCSF events won't reach Loki. (cd environments && docker compose up -d otel-lgtm)"
+fi
 
 log "preflight OK"
