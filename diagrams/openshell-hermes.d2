@@ -1,0 +1,261 @@
+# Hermes inside OpenShell 0.1.11 on the DGX Spark (this repo's environments/openshell).
+# Components and paths as verified in environments/openshell/GUIDE.md: the gateway,
+# the two sandbox containers, the supervisor's enforcement points, the Hermes processes
+# in the workload, host services, and what is allowed or denied on the way out.
+# Styles follow openshell-architecture.d2.
+
+direction: right
+
+classes: {
+  group: {
+    label.near: outside-top-left
+    style: {
+      border-radius: 8
+      fill: "#F7F8FA"
+      stroke: "#CBD2DC"
+      font-color: "#4A5568"
+      font-size: 15
+      bold: true
+    }
+  }
+  box: {
+    style: {
+      border-radius: 8
+      fill: "#FFFFFF"
+      stroke: "#CBD2DC"
+      font-color: "#111827"
+      font-size: 13
+    }
+  }
+  green: {
+    style: {
+      border-radius: 8
+      fill: "#F1F8E9"
+      stroke: "#7CB518"
+      stroke-width: 2
+      font-color: "#111827"
+      font-size: 13
+    }
+  }
+  blue: {
+    style: {
+      border-radius: 8
+      fill: "#EEF5FF"
+      stroke: "#3B82F6"
+      stroke-width: 2
+      font-color: "#111827"
+      font-size: 13
+    }
+  }
+  agent: {
+    style: {
+      border-radius: 8
+      fill: "#1F2937"
+      stroke: "#1F2937"
+      font-color: "#FFFFFF"
+      font-size: 13
+    }
+  }
+  denied: {
+    style: {
+      border-radius: 8
+      fill: "#FEF2F2"
+      stroke: "#DC2626"
+      stroke-width: 2
+      stroke-dash: 3
+      font-color: "#991B1B"
+      font-size: 13
+    }
+  }
+  untried: {
+    style: {
+      border-radius: 8
+      fill: "#FFFFFF"
+      stroke: "#9AA5B4"
+      stroke-dash: 4
+      font-color: "#6B7280"
+      font-size: 13
+    }
+  }
+  flow: {
+    style: {
+      stroke: "#334155"
+      stroke-width: 2
+      font-color: "#374151"
+      bold: true
+      font-size: 12
+    }
+  }
+  allowed: {
+    style: {
+      stroke: "#5A9A08"
+      stroke-width: 3
+      font-color: "#374151"
+      bold: true
+      font-size: 12
+    }
+  }
+  blocked: {
+    style: {
+      stroke: "#DC2626"
+      stroke-width: 2
+      stroke-dash: 3
+      font-color: "#991B1B"
+      bold: true
+      font-size: 12
+    }
+  }
+  inbound: {
+    style: {
+      stroke: "#3B82F6"
+      stroke-width: 2
+      stroke-dash: 5
+      font-color: "#1D4ED8"
+      bold: true
+      font-size: 12
+    }
+  }
+  maybe: {
+    style: {
+      stroke: "#9AA5B4"
+      stroke-width: 2
+      stroke-dash: 4
+      font-color: "#6B7280"
+      font-size: 12
+    }
+  }
+}
+
+title: |md
+  # Hermes in OpenShell 0.1.11 (Docker driver, DGX Spark)
+| {near: top-center}
+
+host: "HOST · DGX Spark" {
+  class: group
+  style.fill: "#FBFBFC"
+
+  operator: "OPERATOR" {
+    class: group
+    grid-rows: 3
+    vertical-gap: 16
+    cli: "make openshell/* · openshell CLI\nsetup · policy · probe · chat · dashboard" {class: box; width: 300}
+    browser: "Browser\nhttp://127.0.0.1:9119 (dashboard)" {class: box; width: 300}
+    vscode: "VS Code ACP client\nhermes acp over exec (not tried)" {class: untried; width: 300}
+  }
+
+  gateway: "openshell-gateway\nsystemd user service · 127.0.0.1:17670 · mTLS" {
+    class: group
+    style.fill: "#EEF5FF"
+    style.stroke: "#3B82F6"
+    grid-rows: 5
+    vertical-gap: 12
+    api: "API\nsandboxes · policy set · providers · exec" {class: blue; width: 300}
+    state: "Durable state\npolicies · provider profiles · real secrets" {class: box; width: 300}
+    driver: "Docker compute driver\ncreates and fences both containers" {class: green; width: 300}
+    relay: "Session relay\nexec · forward service (inbound)" {class: box; width: 300}
+    logs: "Logs\nOCSF events from the supervisor" {class: box; width: 300}
+  }
+
+  sandbox: "SANDBOX \"hermes\" · two containers" {
+    class: group
+    style.fill: "#FFFFFF"
+    style.stroke: "#7CB518"
+    style.stroke-width: 2
+    style.stroke-dash: 4
+
+    supervisor: "SUPERVISOR container · host network namespace\nenforces the policy, outside the agent's reach" {
+      class: group
+      style.fill: "#EEF5FF"
+      style.stroke: "#3B82F6"
+      grid-rows: 6
+      vertical-gap: 10
+      policy: "Policy engine\nOPA + L7 · per-binary attribution" {class: blue; width: 300}
+      dns: "DNS\nallowed names → 198.18.0.0/15" {class: box; width: 300}
+      tls: "TLS termination\nits own CA (SSL_CERT_FILE)" {class: box; width: 300}
+      creds: "Credential resolver\nplaceholder → secret, bound host/port/header" {class: box; width: 300}
+      ocsf: "OCSF audit logging" {class: box; width: 300}
+      mux: "Session mux\nexec · forward · main process" {class: box; width: 300}
+    }
+
+    workload: "WORKLOAD container · image hermes-openshell:local\nlo only · uid 10000 · no caps · NoNewPrivs · seccomp · Landlock (hard_requirement)" {
+      class: group
+      style.fill: "#F9FAFB"
+      grid-rows: 2
+      vertical-gap: 50
+
+      procs: "" {
+        style.opacity: 0
+        chat: "hermes chat\nper prompt, via exec" {class: box; width: 220}
+        svc: "hermes-services run (main process)\nexit 75 → restart · backoff · config-drift diff" {
+          class: group
+          style.fill: "#F1F8E9"
+          style.stroke: "#7CB518"
+          grid-rows: 2
+          vertical-gap: 40
+          dash: "hermes dashboard\n127.0.0.1:9119 --isolated" {class: box; width: 260}
+          gw: "hermes gateway run\n--external-supervisor --replace\nagent loop · NeMo Relay plugin" {class: agent; width: 260}
+          dash -> gw: "chat · restart" {class: flow}
+        }
+
+        tools: "Agent tools\nterminal · Python · curl" {class: agent; width: 220}
+        chat -> svc.gw: "one gateway\nper HERMES_HOME" {class: flow}
+        svc.gw -> tools: "runs" {class: flow}
+      }
+
+      fs: "FILESYSTEM (Landlock)" {
+        class: group
+        grid-columns: 3
+        horizontal-gap: 12
+        data: "/opt/data  rw\nconfig.yaml · sessions · ATIF · logs" {class: green; width: 290}
+        etc: "/etc/hermes  ro\nrelay-plugins.toml · baseline config.yaml" {class: box; width: 290}
+        opt: "/opt/hermes · /usr · /lib  ro" {class: box; width: 290}
+      }
+
+      procs.svc.gw -> fs: "state" {class: flow}
+    }
+
+    workload -> supervisor: "every connect() and DNS query\nseccomp → Unix socket\n(the only way out)" {class: allowed}
+    supervisor -> workload.procs.svc.dash: "forward to loopback :9119\n(no policy rule)" {class: inbound}
+  }
+
+  services: "HOST SERVICES (127.0.0.1)" {
+    class: group
+    grid-rows: 4
+    vertical-gap: 14
+    vllm: "vLLM :8000 · rule local_vllm\nbearer VLLM_API_KEY injected" {class: box; width: 300}
+    otel: "otel-lgtm :4318 · rule otel_collector\nRelay OTLP traces → Tempo · Grafana :3000" {class: box; width: 300}
+    echo: "Lab echo :9901 · rule lab_echo\ncanary injected, reflected back" {class: box; width: 300}
+    proxy: "Lab CONNECT proxy :9902 · rule lab_proxy" {class: box; width: 300}
+  }
+
+  # Control plane
+  operator -> gateway: "gRPC · mTLS\ncreate · policy set · exec · forward" {class: flow}
+  gateway -> sandbox.supervisor: "session: policy hot-reload ·\nprovider secrets · exec/forward ·\nOCSF logs back" {class: flow}
+  gateway -> sandbox: "Docker driver:\ncreate · delete" {class: flow}
+
+  # Allowed egress to host services, via the supervisor
+  sandbox.supervisor -> services: "allowed by policy\n(host.openshell.internal = host loopback)" {class: allowed}
+}
+
+internet: "INTERNET" {
+  class: group
+  grid-rows: 2
+  vertical-gap: 14
+  allowed: "example.com :443\ncurl only, read-only (testbed)" {class: green; width: 320}
+  denied: "✕ hermes-agent.nousresearch.com\n✕ openrouter.ai · raw.githubusercontent.com\nphone-home: denied, OCSF logged" {class: denied; width: 320}
+}
+
+host.sandbox.supervisor -> internet.allowed: "allowed" {class: allowed}
+host.sandbox.supervisor -> internet.denied: "denied" {class: blocked}
+
+legend: "LEGEND" {
+  class: group
+  near: bottom-right
+  grid-rows: 5
+  vertical-gap: 6
+  a: "green solid: egress allowed by policy" {shape: text; style.font-size: 12; style.font-color: "#5A9A08"}
+  b: "red dashed: denied (OCSF logged)" {shape: text; style.font-size: 12; style.font-color: "#DC2626"}
+  c: "dark solid: control plane / lifecycle / in-process" {shape: text; style.font-size: 12; style.font-color: "#334155"}
+  d: "blue dashed: inbound forward (no policy rule)" {shape: text; style.font-size: 12; style.font-color: "#1D4ED8"}
+  e: "grey dashed: not tried yet" {shape: text; style.font-size: 12; style.font-color: "#6B7280"}
+}
