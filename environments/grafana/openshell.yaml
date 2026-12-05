@@ -1,0 +1,14 @@
+# Grafana dashboard provider for the OpenShell dashboards (OCSF audit events, test-run annotations,
+# gateway metrics), mounted into grafana/otel-lgtm next to the vLLM provider.
+# The JSON is generated: edit grafana/openshell/make-dashboard.py and rerun it.
+apiVersion: 1
+
+providers:
+  - name: OpenShell
+    type: file
+    folder: OpenShell
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /otel-lgtm/dashboards/openshell
+      foldersFromFilesStructure: false
