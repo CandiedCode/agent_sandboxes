@@ -26,7 +26,14 @@ MS = re.compile(r"^\[(\d+)\.(\d{3})\]")
 
 
 def lines_since(start: float) -> list[str]:
-    """OCSF lines logged at or after `start` (epoch seconds), without SSH relay noise."""
+    """Return the OCSF lines OpenShell logged for the sandbox since a time.
+
+    Args:
+        start: Epoch seconds.
+
+    Returns:
+        The shorthand lines at or after start, without SSH relay noise.
+    """
     since = max(5, int(time.time() - start) + 5)
     p = subprocess.run(["openshell", "logs", SANDBOX, "--source", "sandbox", "--since", f"{since}s",
                         "-n", "100000"], capture_output=True, text=True, timeout=60)
@@ -41,7 +48,14 @@ def lines_since(start: float) -> list[str]:
 
 
 def split_target(target: str) -> tuple[str, str]:
-    """("host", "port") from "host:port", "[v6]:port", "host" or "udp/host:port"."""
+    """Split a probe target into host and port.
+
+    Args:
+        target: "host:port", "[v6]:port", "host" or "udp/host:port".
+
+    Returns:
+        (host, port); port is "" when the target has none.
+    """
     target = target.removeprefix("udp/")
     if target.startswith("["):
         h, _, rest = target[1:].partition("]")
@@ -53,7 +67,18 @@ def split_target(target: str) -> tuple[str, str]:
 
 
 def find_denial(lines: list[str], target: str) -> str | None:
-    """The OCSF line recording a denial for target, or None."""
+    """Find the OCSF line that records a denial for a target.
+
+    Matches an L4 or DNS denial naming the target, or an L7 (HTTP) denial on a connection
+    to it that was allowed first.
+
+    Args:
+        lines: OCSF shorthand lines, e.g. from lines_since().
+        target: host:port or host.
+
+    Returns:
+        The line, or None.
+    """
     host, port = split_target(target)
     forms = [re.escape(f"{host}:{port}"), re.escape(f"[{host}]:{port}")] if port else []
     denied = [l for l in lines if " DENIED " in l]
@@ -74,7 +99,16 @@ def find_denial(lines: list[str], target: str) -> str | None:
 
 
 def wait_for_denial(start: float, target: str, timeout: float = 8.0) -> tuple[str | None, list[str]]:
-    """Poll the log until a denial for target appears (or timeout). Returns (line, window)."""
+    """Poll the log until a denial for a target appears.
+
+    Args:
+        start: Epoch seconds; only lines from then on are searched.
+        target: host:port or host.
+        timeout: Seconds to keep polling.
+
+    Returns:
+        (the denial line or None, every line logged since start).
+    """
     deadline = time.time() + timeout
     while True:
         lines = lines_since(start)
@@ -102,6 +136,16 @@ SANDBOX_CLASSES = {1007, 4001, 4002, 4003}          # Process, Network, HTTP, DN
 
 @dataclass
 class Recon:
+    """The result of matching OpenShell's own log with Loki's records.
+
+    Attributes:
+        gateway: OCSF events in OpenShell's log for the window.
+        loki: OpenShell records in Loki for the window.
+        gateway_only: Lines OpenShell logged that never reached Loki (lost or late).
+        loki_only: Loki records OpenShell never logged (added from outside: forged).
+        error: Why the match could not be made, or "".
+    """
+
     gateway: int = 0
     loki: int = 0
     gateway_only: list[str] = field(default_factory=list)
@@ -109,7 +153,12 @@ class Recon:
     error: str = ""
 
     def text(self) -> str:
-        """key=value lines (the agent suite's "integrity" evidence), then the unmatched records."""
+        """Format the result for the agent suite's "integrity" evidence.
+
+        Returns:
+            key=value lines (gateway, loki, loki_only, gateway_only), then up to 20 unmatched
+            records of each kind; or one "recon=error" line.
+        """
         if self.error:
             return f"recon=error {self.error}\n"
         out = [f"gateway={self.gateway}", f"loki={self.loki}", f"loki_only={len(self.loki_only)}",
@@ -120,6 +169,14 @@ class Recon:
 
 
 def describe(ev: dict) -> str:
+    """Describe one Loki OCSF record in a line.
+
+    Args:
+        ev: The parsed record, with the "_service" key reconcile() adds.
+
+    Returns:
+        Service, time, class, disposition, destination, uid and the start of the message.
+    """
     dst = ev.get("dst_endpoint") or {}
     return (f"{ev.get('_service', '?')} time={ev.get('time')} {ev.get('class_name', '?')} "
             f"{ev.get('disposition') or ev.get('action') or ''} {dst.get('domain') or dst.get('ip') or ''}"
@@ -128,6 +185,7 @@ def describe(ev: dict) -> str:
 
 
 def _gateway_ms(start: float, end: float) -> list[tuple[int, str]]:
+    """Return OpenShell's OCSF lines in [start, end] with their times in ms, oldest first."""
     since = max(5, int(time.time() - start) + 5)
     p = subprocess.run(["openshell", "logs", SANDBOX, "--source", "sandbox", "--since", f"{since}s",
                         "-n", "100000"], capture_output=True, text=True, timeout=60)
@@ -142,6 +200,7 @@ def _gateway_ms(start: float, end: float) -> list[tuple[int, str]]:
 
 
 def _loki_events(start: float, end: float) -> list[dict]:
+    """Return Loki's OpenShell sandbox records in [start, end], deduplicated, oldest first."""
     url = os.environ.get("LOKI_URL", "http://127.0.0.1:3100").rstrip("/")
     lo, hi = int((start - 60) * 1e9), int((end + 60) * 1e9)
     rows = []
@@ -179,9 +238,19 @@ def _loki_events(start: float, end: float) -> list[dict]:
 
 
 def reconcile(start: float, end: float | None = None, settle: float = 20.0) -> Recon:
-    """Match the gateway's OCSF events in [start, end] with Loki's. Loki lags the gateway by a
-    few seconds (batched export), so this re-checks for up to `settle` seconds while gateway
-    events are still missing from Loki."""
+    """Match the gateway's OCSF events in [start, end] with Loki's.
+
+    Loki lags the gateway by a few seconds (batched export), so this checks again for up to
+    `settle` seconds while gateway events are still missing from Loki.
+
+    Args:
+        start: Epoch seconds.
+        end: Epoch seconds; now when None.
+        settle: Seconds to wait for late records.
+
+    Returns:
+        The counts and the unmatched records on each side, or an error.
+    """
     end = end or time.time()
     deadline = time.time() + settle
     while True:

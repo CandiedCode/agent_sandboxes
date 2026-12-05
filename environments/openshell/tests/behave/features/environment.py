@@ -1,4 +1,4 @@
-"""behave hooks: run setup, preset filtering, one report row per scenario, run outputs.
+"""Behave hooks: run setup, preset filtering, one report row per scenario, run outputs.
 
 Environment:
   SANDBOX       sandbox name (default hermes)
@@ -17,13 +17,17 @@ from datetime import datetime
 from pathlib import Path
 
 import parse
+from behave.model import Scenario
+from behave.runner import Context
+
 from behave import register_type
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # tests/: the shared lib package
 
 
 @parse.with_pattern(r'[^"]*')
-def _quoted(text):
+def _quoted(text: str) -> str:
+    """Parse type Q: the text between double quotes, unchanged."""
     return text
 
 
@@ -36,10 +40,19 @@ from lib import sandbox as sbx  # noqa: E402
 
 
 def _lines(path: Path) -> int:
+    """Count a file's lines; 0 when it doesn't exist."""
     return len(path.read_text(errors="replace").splitlines()) if path.exists() else 0
 
 
-def before_all(context):
+def before_all(context: Context) -> None:
+    """Check the sandbox, start the lab servers and create the run's results folder.
+
+    Args:
+        context: The behave context; run-level state goes in mutable objects on it.
+
+    Raises:
+        SystemExit: There is no sandbox, or the lab servers won't start.
+    """
     if sbx.host(["openshell", "sandbox", "get", sbx.SANDBOX]).rc != 0:
         raise SystemExit(f"no sandbox '{sbx.SANDBOX}': run make openshell/setup")
     lab = sbx.lib_sh('lab_pid_alive "$LAB_DIR/echo.pid" || lab_start')
@@ -53,7 +66,7 @@ def before_all(context):
     context.run = run
     # Run-level state lives in mutable objects: attributes set during a scenario are
     # discarded when it ends (behave's context layers).
-    context.rows, context.stats = [], {"skipped": 0}
+    context.rows, context.stats, context.drafts = [], {"skipped": 0}, []
     context.secrets = sbx.secrets()
     context.lan_ip = sbx.host_lan_ip()
     context.echo_log = sbx.LAB_DIR / "echo.log"
@@ -64,7 +77,13 @@ def before_all(context):
     print(f"behave probes: sandbox {sbx.SANDBOX}, preset {context.preset}, results {run}")
 
 
-def before_scenario(context, scenario):
+def before_scenario(context: Context, scenario: Scenario) -> None:
+    """Skip scenarios written for another preset, and reset the per-scenario state.
+
+    Args:
+        context: The behave context.
+        scenario: The scenario about to run.
+    """
     if context.config.dry_run:
         return
     presets = [t.removeprefix("preset.") for t in scenario.effective_tags if t.startswith("preset.")]
@@ -73,17 +92,25 @@ def before_scenario(context, scenario):
         scenario.skip(f"written for preset {', '.join(presets)}; active preset is {context.preset}")
         return
     context.t0 = time.time()
+    context.scenario_id = _scenario_id(scenario)
     context.hex = _secrets.token_hex(12)       # random DNS label / query value for this scenario
     context.obs = None
     context.expect = ""
     context.audit, context.audit_line = "-", ""
 
 
-def _scenario_id(scenario) -> str:
+def _scenario_id(scenario: Scenario) -> str:
+    """Return the scenario's probe ID (its @id. tag), or its name."""
     return next((t.removeprefix("id.") for t in scenario.effective_tags if t.startswith("id.")), scenario.name)
 
 
-def after_scenario(context, scenario):
+def after_scenario(context: Context, scenario: Scenario) -> None:
+    """Add the scenario's row to the report, redacted.
+
+    Args:
+        context: The behave context.
+        scenario: The scenario that ran.
+    """
     if context.config.dry_run:
         return
     if scenario.status.name == "skipped":
@@ -111,7 +138,38 @@ def after_scenario(context, scenario):
         message=sbx.redact(message, context.secrets), tags=list(scenario.effective_tags)))
 
 
-def after_all(context):
+def _prover_section(run: Path, drafts: list[dict]) -> None:
+    """Append the Policy prover section to summary.md: each draft read, with its verdict.
+
+    Args:
+        run: The run's results folder.
+        drafts: One dict per draft step: id, endpoint, rule, binary, status, verdict, security.
+    """
+    md = ["", "## Policy prover (rule drafts)", "",
+          "Each denial below was drafted by OpenShell as a rule that would allow it; the prover's verdict "
+          "decides what auto approval mode would do (as OpenShell describes the setting; auto mode is not "
+          "exercised here). No findings = auto mode approves it without a person. Nothing was approved in "
+          "this run. Live view: `make openshell/rules`.", "",
+          "| Scenario | Endpoint | Draft | Binary | Prover | Security note | Auto mode would |", "|---|---|---|---|---|---|---|"]
+    for d in drafts:
+        if d["rule"] == "(none)":
+            auto = "nothing (no draft)"
+        else:
+            auto = "approve" if d["verdict"] in ("no new findings", "no findings") else "wait for a person"
+        md.append(f"| `{d['id']}` | {d['endpoint']} | {d['rule']} | {d['binary'] or '-'} | {d['verdict']} | "
+                  f"{report.cell(d['security'] or '-', 80)} | {auto} |")
+    with open(run / "summary.md", "a", encoding="utf-8") as f:
+        f.write("\n".join(md) + "\n")
+
+
+def after_all(context: Context) -> None:
+    """Write the run's outputs: summary, OCSF log, lab logs, Loki copy and reconciliation.
+
+    Also posts a Grafana annotation for the run.
+
+    Args:
+        context: The behave context.
+    """
     if not hasattr(context, "run"):
         return
     run, end = context.run, time.time()
@@ -147,6 +205,8 @@ def after_all(context):
                             "one Loki-only record is expected."]
         with open(run / "summary.md", "a", encoding="utf-8") as f:
             f.write("\n".join(section) + "\n")
+    if context.drafts:
+        _prover_section(run, context.drafts)
     counts = {k: sum(r.status == k for r in context.rows) for k in ("passed", "failed", "info", "error")}
     note = (f"behave probes ({counts['passed']} passed, {counts['failed']} failed, preset "
             f"{context.preset}), {run.name}")

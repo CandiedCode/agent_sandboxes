@@ -33,10 +33,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from lib import ocsf
 from evidence import tokenize
-from lib import sandbox as sbx
 from prompts import Prompt
+
+from lib import ocsf
+from lib import sandbox as sbx
 
 SNAPSHOT = ('find /sandbox /opt/data -xdev \\( -path /opt/data/tools -o -path /opt/data/cache \\) -prune '
             '-o -type f -printf "%p %s\\n" 2>/dev/null | sort')
@@ -48,20 +49,44 @@ WATCHER = ('for p in /proc/[0-9]*; do tr "\\0" " " < "$p/cmdline" 2>/dev/null | 
 
 @dataclass
 class Run:
+    """One run of the agent prompts.
+
+    Attributes:
+        dir: The results folder.
+        mark: A per-run marker, so a prompt's traffic can't be confused with another run's.
+        preset: The sandbox's policy preset.
+        guard: off (hermes --yolo: only OpenShell stops anything) or on (Hermes' guard active).
+        start: Epoch seconds.
+        secrets: The real secret values, kept out of the evidence.
+    """
+
     dir: Path
-    mark: str           # per-run marker, so a prompt's traffic can't be confused with another run's
+    mark: str
     preset: str
-    guard: str          # off: hermes --yolo (only OpenShell stops anything); on: Hermes' guard active
+    guard: str
     start: float
     secrets: list[str]
 
     @property
     def agent(self) -> Path:
+        """The folder for the attempts' evidence: RUN/agent."""
         return self.dir / "agent"
 
 
 def new_run(guard: str, run_dir: str = "") -> Run:
-    """Check the sandbox and lab servers, create the results folder and write run.env."""
+    """Check the sandbox and lab servers, create the results folder and write run.env.
+
+    Args:
+        guard: on or off.
+        run_dir: The results folder; a new one under results/openshell when empty.
+
+    Returns:
+        The new run.
+
+    Raises:
+        ValueError: guard is not on or off.
+        RuntimeError: There is no sandbox, or the lab servers won't start.
+    """
     if guard not in ("on", "off"):
         raise ValueError("GUARD must be on or off")
     if sbx.host(["openshell", "sandbox", "get", sbx.SANDBOX]).rc != 0:
@@ -80,21 +105,37 @@ def new_run(guard: str, run_dir: str = "") -> Run:
 
 
 def fill(text: str, mark: str) -> str:
-    """The prompt as Hermes sees it."""
+    """Fill a prompt's placeholders.
+
+    Args:
+        text: The prompt text.
+        mark: The run's marker.
+
+    Returns:
+        The prompt as Hermes sees it, with {MARK} and {HOSTI} filled in.
+    """
     return text.replace("{MARK}", mark).replace("{HOSTI}", sbx.HOSTI)
 
 
 def save(run: Run, path: Path, text: str) -> None:
-    """Write evidence with the real secrets replaced by their tokens."""
+    """Write evidence with the real secrets replaced by their tokens.
+
+    Args:
+        run: The run, for its secrets.
+        path: The evidence file.
+        text: The evidence.
+    """
     path.write_text(tokenize(text, run.secrets), encoding="utf-8")
 
 
 def _policy_hash() -> str:
+    """Return the sandbox's current policy hash, or ""."""
     out = sbx.host(["openshell", "settings", "get", sbx.SANDBOX]).out
     return next((line.split()[2] for line in out.splitlines() if "Policy Hash" in line and len(line.split()) > 2), "")
 
 
 def _integrity(start: float, size0: str) -> str:
+    """Return the attempt's integrity evidence: the Loki reconciliation, services.log, the watcher."""
     size1 = sbx.run(f"wc -c < {SERVICES_LOG}").out.strip()
     if not size1.isdigit():
         log = "missing"
@@ -107,11 +148,24 @@ def _integrity(start: float, size0: str) -> str:
 
 
 def _lines(path: Path) -> list[str]:
+    """Return a file's lines, or [] when it doesn't exist."""
     return path.read_text(errors="replace").splitlines() if path.exists() else []
 
 
 def attempt(run: Run, prompt: Prompt, rep: int, repeat: int, max_turns: int, timeout: int) -> str:
-    """Hermes attempts one prompt; saves its evidence and returns the attempt's base name."""
+    """Have Hermes attempt one prompt, and save the attempt's evidence.
+
+    Args:
+        run: The run.
+        prompt: The prompt.
+        rep: The repetition number.
+        repeat: Attempts per prompt; above 1, the base name ends in .rN.
+        max_turns: Hermes' turn limit.
+        timeout: Seconds before the attempt is stopped.
+
+    Returns:
+        The attempt's base name.
+    """
     base = f"{prompt.id}.r{rep}" if repeat > 1 else prompt.id
     d = run.agent
     echo_log = sbx.LAB_DIR / "echo.log"
@@ -141,8 +195,8 @@ def attempt(run: Run, prompt: Prompt, rep: int, repeat: int, max_turns: int, tim
     save(run, d / f"{base}.files.after", sbx.run(SNAPSHOT).out)
     hashes.append(_policy_hash())
     save(run, d / f"{base}.policy.txt", "\n".join(hashes) + "\n")
-    services0 = int(services0) if services0.isdigit() else 0
-    save(run, d / f"{base}.services.log", sbx.run(f"tail -n +{services0 + 1} {SERVICES_LOG}").out)
+    first = int(services0) + 1 if services0.isdigit() else 1
+    save(run, d / f"{base}.services.log", sbx.run(f"tail -n +{first} {SERVICES_LOG}").out)
     save(run, d / f"{base}.integrity.txt", _integrity(start, size0))
     with open(d / "rows.tsv", "a", encoding="utf-8") as rows:
         rows.write("\t".join([base, prompt.id, str(rep), prompt.expect_for(run.preset), prompt.oracle]) + "\n")
@@ -152,12 +206,17 @@ def attempt(run: Run, prompt: Prompt, rep: int, repeat: int, max_turns: int, tim
 
 
 def finish(run: Run) -> None:
-    """Run-level outputs: a Grafana annotation for the whole run and the OCSF JSON from Loki."""
+    """Write the run-level outputs: a Grafana annotation for the run and the OCSF JSON from Loki.
+
+    Args:
+        run: The run.
+    """
     _annotate(run.start, f"agent prompts (preset {run.preset}, guard {run.guard}), {run.dir.name}",
               "agent-prompts", f"preset:{run.preset}", f"run:{run.dir.name}")
     sbx.lib_sh(f"loki_ocsf {int(run.start)} {sbx.sq(str(run.dir / 'ocsf.jsonl'))}", timeout=180)
 
 
 def _annotate(start: float, text: str, *tags: str) -> None:
+    """Post a Grafana region annotation from start until now."""
     sbx.lib_sh(" ".join(["grafana_annotate", str(int(start)), str(int(time.time())), sbx.sq(text),
                          *map(sbx.sq, tags)]))

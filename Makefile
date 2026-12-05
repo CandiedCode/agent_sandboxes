@@ -104,6 +104,10 @@ openshell/lint: ## Lint the OpenShell policies (offline) and the Hermes/OpenShel
 		$(OPENSHELL_DIR)/scripts/loki-ocsf.py $(OPENSHELL_DIR)/scripts/matrix-report.py $(OPENSHELL_DIR)/scripts/ebpf-split.py $(OPENSHELL_DIR)/lab/*.py \
 		$(BEHAVE_DIR)/features/*.py $(BEHAVE_DIR)/features/steps/*.py $(TESTS_DIR)/lib/*.py $(TESTS_DIR)/agent/*.py
 	if [[ -x $(TESTS_VENV)/bin/behave ]]; then cd $(BEHAVE_DIR) && $(TESTS_VENV)/bin/behave --dry-run --format null; fi
+	# Google docstrings, type annotations, Python 3.12 syntax, then type checking
+	# (rules in tests/pyproject.toml; make openshell/dev-install).
+	if [[ -x $(TESTS_VENV)/bin/ruff ]]; then cd $(TESTS_DIR) && .venv/bin/ruff check .; fi
+	if [[ -x $(TESTS_VENV)/bin/mypy ]]; then cd $(TESTS_DIR) && .venv/bin/mypy lib agent behave/features; fi
 	if command -v shellcheck >/dev/null; then shellcheck -x -P $(OPENSHELL_DIR)/scripts $(OPENSHELL_DIR)/scripts/*.sh $(OPENSHELL_DIR)/hermes/*.sh; fi
 
 .PHONY: openshell/gateway-config
@@ -122,10 +126,24 @@ openshell/recreate: ## Rebuild the Hermes image and recreate the sandbox (wipes 
 openshell/policy: ## Hot-swap the sandbox's network policy (POLICY=baseline|testbed|doh)
 	$(OPENSHELL_DIR)/scripts/policy.sh $(POLICY)
 
+# Rule drafts: each denied connection becomes a draft rule; the gateway's prover lists what it
+# would add. `openshell rule` is left out of `openshell --help` in 0.1.11. Read-only: approve or
+# reject with `openshell rule approve|reject --chunk-id <id> $(SANDBOX)`, or use `openshell term`.
+.PHONY: openshell/rules
+openshell/rules: ## Show the sandbox's rule drafts, the prover's verdict on each, and the approval mode (read-only)
+	openshell settings get $(SANDBOX) | grep -E 'proposal_approval_mode|agent_policy_proposals_enabled'
+	openshell rule get $(SANDBOX)
+	openshell rule history $(SANDBOX) | tail -n 20
+
 .PHONY: openshell/behave-install
 openshell/behave-install: ## Create the test venv (environments/openshell/tests/.venv) from tests/pyproject.toml
 	python3 -m venv $(TESTS_VENV)
 	$(TESTS_VENV)/bin/pip install -q $(TESTS_DIR)
+
+.PHONY: openshell/dev-install
+openshell/dev-install: ## Install ruff and mypy into the test venv, for make openshell/lint
+	if [[ ! -x $(TESTS_VENV)/bin/python ]]; then $(MAKE) openshell/behave-install; fi
+	$(TESTS_VENV)/bin/pip install -q '$(TESTS_DIR)[dev]'
 
 .PHONY: openshell/behave
 openshell/behave: ## Network, guard and fixed probes as readable behave scenarios (TAGS="@dns", POLICY=... APPLY=1); results in results/openshell/

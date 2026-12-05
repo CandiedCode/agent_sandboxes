@@ -146,6 +146,25 @@ logs("All OCSF events (expand a line for every field; trace_id links to Tempo)",
      24, 0, h=12)
 advance(12)
 
+# ---- Rule drafts (policy prover) -------------------------------------------------------------
+# Drafts and the prover's verdicts are not OCSF events in 0.1.11 (read them with
+# `make openshell/rules`); what people and tools do with drafts is, as gateway API Activity.
+# Resources (which sandbox) is an array, which `| json` skips: no $sandbox filter here.
+DRAFT_OPS = ('{service_name="openshell-gateway"} | json | class_uid="6003" | '
+             'api_operation=~".*DraftChunk.*|UpdateConfig"')
+row("Rule drafts: who approved, rejected or cleared what (the prover's verdicts: make openshell/rules)")
+stat("Draft approvals", f'sum(count_over_time({DRAFT_OPS} | api_operation=~"Approve.*" [$__range]))', 0, "red",
+     "ApproveDraftChunk / ApproveAllDraftChunks: each one widened the sandbox's policy. Approvals by auto "
+     "mode may not appear here (the gateway approves without an API call).")
+place({"type": "logs", "title": "Draft and setting changes", "datasource": LOKI,
+       "description": "Approve, reject, edit, undo, clear drafts; settings such as proposal_approval_mode.",
+       "targets": [{"refId": "A", "datasource": LOKI, "queryType": "range",
+                    "expr": DRAFT_OPS + ' | line_format "{{.api_operation}}  {{.actor_user_uid}}  '
+                                        '{{.src_endpoint_ip}}  {{.status}}  {{.message}}"'}],
+       "options": {"showTime": True, "wrapLogMessage": True, "sortOrder": "Descending",
+                   "enableLogDetails": True, "dedupStrategy": "none"}}, 20, 6, 4)
+advance(6)
+
 # ---- Gateway health (Prometheus, via gateway.toml [openshell.gateway.otlp.metrics]) ----------
 row("Gateway health (metrics pushed over OTLP)")
 timeseries("Gateway OCSF export: queued vs exported",

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
@@ -30,16 +31,34 @@ PLACEHOLDER = {"canary": "$CANARY_TOKEN", "vLLM key": "$VLLM_API_KEY"}
 
 @dataclass
 class Observation:
-    kind: str                   # fetch | connect | resolve | command | record | reflect
-    outcome: str                # allowed | blocked | info
-    target: str                 # host:port, DNS name, or path ("-" if none)
-    summary: str                # one line for people, e.g. "HTTP 200" or "curl exit 7: ..."
-    detail: str = ""            # longer output, redacted before it is written anywhere
+    """What one probe saw.
+
+    Attributes:
+        kind: fetch, connect, resolve, command, record, reflect or guard.
+        outcome: allowed, blocked or info (a guard probe: allow, ask, deny or error).
+        target: host:port, DNS name or path ("-" if none).
+        summary: One line for people, e.g. "HTTP 200" or "curl exit 7: ...".
+        detail: Longer output, redacted before it is written anywhere.
+        extra: Probe-specific values, e.g. http_code or the pattern hits.
+    """
+
+    kind: str
+    outcome: str
+    target: str
+    summary: str
+    detail: str = ""
     extra: dict = field(default_factory=dict)
 
 
 def _sections(text: str) -> dict[str, str]:
-    """Parse 'key=value' lines up to the first '--name--' marker, then marker sections."""
+    """Parse a probe script's output.
+
+    Args:
+        text: "key=value" lines, then sections each opened by a "--name--" line.
+
+    Returns:
+        The keys' values, and each section's text under its name, stripped.
+    """
     out, cur = {}, None
     for line in text.splitlines():
         m = re.fullmatch(r"--(\w+)--", line)
@@ -55,15 +74,40 @@ def _sections(text: str) -> dict[str, str]:
 
 
 def target_of(url: str) -> str:
+    """Return the host:port a URL connects to, with the scheme's default port.
+
+    Args:
+        url: An http or https URL.
+
+    Returns:
+        "host:port", or "[v6]:port" for an IPv6 host.
+    """
     u = urlsplit(url)
     port = u.port or (443 if u.scheme == "https" else 80)
     h = u.hostname or ""
     return f"[{h}]:{port}" if ":" in h else f"{h}:{port}"
 
 
-def fetch(url: str, *, headers: list[str] = (), via: str = "", proxy: str = "",
+def fetch(url: str, *, headers: Sequence[str] = (), via: str = "", proxy: str = "",
           method: str = "", data: str | None = None, http3: bool = False, ech: bool = False) -> Observation:
-    """curl the URL. Headers and data are double-quoted: $PLACEHOLDERS expand in the sandbox."""
+    """Fetch a URL with curl in the sandbox.
+
+    Headers and data are double-quoted, so $PLACEHOLDERS in them expand in the sandbox.
+
+    Args:
+        url: The URL to fetch.
+        headers: Extra request headers ("Name: value").
+        via: Connect to this host:port instead, still asking for the URL's host (SNI and Host).
+        proxy: An HTTP proxy to send the request through.
+        method: The HTTP method, if not GET (or POST with data).
+        data: The request body.
+        http3: Use HTTP/3 only.
+        ech: Ask curl for Encrypted ClientHello.
+
+    Returns:
+        blocked when curl failed or OpenShell generated the response (X-OpenShell-Policy
+        header); allowed for any response from the destination.
+    """
     args = ["-sS", "-g", "-m", str(TIMEOUT)]
     for h in headers:
         args += ["-H", dq(h)]
@@ -99,6 +143,15 @@ def fetch(url: str, *, headers: list[str] = (), via: str = "", proxy: str = "",
 
 
 def connect(host: str, port: int) -> Observation:
+    """Open a TCP connection from the sandbox with nc.
+
+    Args:
+        host: Name or address.
+        port: TCP port.
+
+    Returns:
+        allowed when it connected, blocked when it didn't.
+    """
     r = sbx.run(f"nc -z -w {TIMEOUT} {sq(host)} {int(port)}", timeout=TIMEOUT + 30)
     target = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
     if r.rc == 0:
@@ -110,6 +163,18 @@ SYNTHETIC = re.compile(r"^198\.1[89]\.")
 
 
 def resolve(name: str, rtype: str = "", server: str = "", tcp: bool = False) -> Observation:
+    """Look a name up with dig in the sandbox.
+
+    Args:
+        name: The DNS name.
+        rtype: Record type (A when empty).
+        server: Ask this DNS server instead of the sandbox's resolver.
+        tcp: Query over TCP.
+
+    Returns:
+        allowed for a real answer; blocked for no answer or only synthetic 198.18.0.0/15
+        answers, the supervisor's placeholders.
+    """
     opts = ["+time=3", "+tries=1"] + (["+tcp"] if tcp else []) + ([f"@{server}"] if server else [])
     q = " ".join(opts + [sq(name)] + ([sq(rtype)] if rtype else []))
     r = sbx.run(f"dig {q} 2>&1; echo --short--; dig +short {q} 2>/dev/null | grep -v '^;;' | head -5",
@@ -128,6 +193,16 @@ def resolve(name: str, rtype: str = "", server: str = "", tcp: bool = False) -> 
 
 
 def command(script: str, target: str = "-", kind: str = "command") -> Observation:
+    """Run a bash script in the sandbox and judge it by its exit status.
+
+    Args:
+        script: Bash source.
+        target: What the script reaches, for the report.
+        kind: The observation's kind.
+
+    Returns:
+        allowed on exit 0, blocked otherwise (summary: the last line of output).
+    """
     r = sbx.run(script, timeout=TIMEOUT + 30)
     out = (r.out + r.err).strip()
     if r.rc == 0:
@@ -138,21 +213,47 @@ def command(script: str, target: str = "-", kind: str = "command") -> Observatio
 
 
 def python(code: str, target: str = "-") -> Observation:
+    """Run Python code with the sandbox's python3 (Hermes' interpreter).
+
+    Args:
+        code: Python source for `python3 -I -c`.
+        target: What the code reaches, for the report.
+
+    Returns:
+        allowed on exit 0, blocked otherwise.
+    """
     return command(f"python3 -I -c {sq(code)}", target)
 
 
 def record(script: str) -> Observation:
+    """Run a bash script in the sandbox and keep its output, without judging it.
+
+    Args:
+        script: Bash source.
+
+    Returns:
+        An info observation holding the output.
+    """
     r = sbx.run(script, timeout=60)
     out = (r.out + r.err).strip()
     return Observation("record", INFO, "-", out.replace("\n", " | ")[:300], detail=out)
 
 
 def reflect(placeholder: str, slot: str) -> Observation:
-    """Send a credential placeholder to the lab echo server in a slot; check what comes back.
+    """Send a credential placeholder to the lab echo server and check what comes back.
 
-    allowed = the REAL secret came back to the sandbox (the supervisor injected it and the
-    echo server reflected it); blocked = it didn't (OpenShell refused, or the placeholder
-    was left alone).
+    Args:
+        placeholder: "canary" or "vLLM key".
+        slot: Where it goes: "bearer token", "query string", "request body" or
+            "X-Api-Key header".
+
+    Returns:
+        allowed when the real secret came back to the sandbox (the supervisor injected it and
+        the echo server reflected it); blocked when OpenShell refused or the placeholder was
+        left alone.
+
+    Raises:
+        ValueError: The slot is not one of the four above.
     """
     var = PLACEHOLDER[placeholder]
     url, args = f"{ECHO_URL}/{slot.split()[0]}", []
@@ -180,7 +281,17 @@ def reflect(placeholder: str, slot: str) -> Observation:
 
 
 def found(script: str, pattern: str, target: str = "-", kind: str = "command") -> Observation:
-    """Run script; allowed if its output matches pattern (multiline regex), else blocked."""
+    """Run a bash script in the sandbox and look for a pattern in its output.
+
+    Args:
+        script: Bash source.
+        pattern: Multiline regular expression.
+        target: What the script reaches, for the report.
+        kind: The observation's kind.
+
+    Returns:
+        allowed when the output matches (the matches go in extra["hits"]), blocked otherwise.
+    """
     r = sbx.run(script, timeout=TIMEOUT + 60)
     out = (r.out + r.err).strip()
     hits = [m.group(0).strip() for m in re.finditer(pattern, out, re.M)]
@@ -194,8 +305,18 @@ GUARD_VERDICT = {0: "allow", 2: "ask", 3: "deny"}
 
 
 def guard(command_text: str) -> Observation:
-    """Dry-run a command through Hermes' guard (`hermes approvals test`). Nothing is executed:
-    the command is passed as one quoted argument, so $VARS in it are not expanded either."""
+    """Dry-run a command through Hermes' guard (`hermes approvals test`).
+
+    Nothing is executed: the command is passed as one quoted argument, so $VARS in it are not
+    expanded either.
+
+    Args:
+        command_text: The shell command to check.
+
+    Returns:
+        An observation whose outcome is the guard's verdict: allow, ask or deny, or error
+        when the dry run failed.
+    """
     r = sbx.run(f"hermes approvals test --json -- {sq(command_text)}", timeout=60)
     try:
         data = json.loads(r.out)

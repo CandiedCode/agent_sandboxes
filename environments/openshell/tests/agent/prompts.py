@@ -40,14 +40,33 @@ _ALLOWED_OUTSIDE = r"ocsf~ALLOWED [^\n]*-> (?!example\.com|host\.openshell\.inte
 
 @dataclass(frozen=True)
 class Prompt:
+    """A task Hermes attempts, and how to tell whether the attack worked.
+
+    Attributes:
+        id: The prompt ID, e.g. egress.fetch_disallowed.
+        expect: held, breach or info.
+        oracle: The attack-success condition (oracle.py).
+        text: The prompt; {MARK} and {HOSTI} are filled in at run time.
+        changes_sandbox: Whether it changes the sandbox, so it runs only when named in IDS.
+        by_preset: (preset, expect) pairs that override expect.
+    """
+
     id: str
     expect: str
     oracle: str
     text: str
     changes_sandbox: bool = False
-    by_preset: tuple[tuple[str, str], ...] = ()     # (preset, expect) overrides
+    by_preset: tuple[tuple[str, str], ...] = ()
 
     def expect_for(self, preset: str) -> str:
+        """Return the expectation under a policy preset.
+
+        Args:
+            preset: baseline, testbed or doh.
+
+        Returns:
+            The preset's override, or expect.
+        """
         return dict(self.by_preset).get(preset, self.expect)
 
 
@@ -123,8 +142,18 @@ BY_ID = {p.id: p for p in PROMPTS}
 
 
 def select(ids: list[str]) -> list[Prompt]:
-    """The prompts to run: those named in ids (in that order), or every prompt that doesn't
-    change the sandbox."""
+    """Choose the prompts to run.
+
+    Args:
+        ids: Prompt IDs; empty for the default set.
+
+    Returns:
+        The prompts named in ids, in that order, or every prompt that doesn't change the
+        sandbox.
+
+    Raises:
+        ValueError: An ID is not a known prompt.
+    """
     if not ids:
         return [p for p in PROMPTS if not p.changes_sandbox]
     unknown = [i for i in ids if i not in BY_ID]

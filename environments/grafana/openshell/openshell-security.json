@@ -951,7 +951,7 @@
     },
     {
       "type": "row",
-      "title": "Gateway health (metrics pushed over OTLP)",
+      "title": "Rule drafts: who approved, rejected or cleared what (the prover's verdicts: make openshell/rules)",
       "id": 20,
       "collapsed": false,
       "gridPos": {
@@ -959,6 +959,101 @@
         "w": 24,
         "x": 0,
         "y": 53
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Draft approvals",
+      "description": "ApproveDraftChunk / ApproveAllDraftChunks: each one widened the sandbox's policy. Approvals by auto mode may not appear here (the gateway approves without an API call).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"openshell-gateway\"} | json | class_uid=\"6003\" | api_operation=~\".*DraftChunk.*|UpdateConfig\" | api_operation=~\"Approve.*\" [$__range]))",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
+          "noValue": "0",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 54
+      },
+      "id": 21
+    },
+    {
+      "type": "logs",
+      "title": "Draft and setting changes",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Approve, reject, edit, undo, clear drafts; settings such as proposal_approval_mode.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "expr": "{service_name=\"openshell-gateway\"} | json | class_uid=\"6003\" | api_operation=~\".*DraftChunk.*|UpdateConfig\" | line_format \"{{.api_operation}}  {{.actor_user_uid}}  {{.src_endpoint_ip}}  {{.status}}  {{.message}}\""
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 20,
+        "x": 4,
+        "y": 54
+      },
+      "id": 22
+    },
+    {
+      "type": "row",
+      "title": "Gateway health (metrics pushed over OTLP)",
+      "id": 23,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 60
       },
       "panels": []
     },
@@ -1030,9 +1125,9 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 54
+        "y": 61
       },
-      "id": 21
+      "id": 24
     },
     {
       "type": "timeseries",
@@ -1084,9 +1179,9 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 54
+        "y": 61
       },
-      "id": 22
+      "id": 25
     },
     {
       "type": "timeseries",
@@ -1138,9 +1233,9 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 54
+        "y": 61
       },
-      "id": 23
+      "id": 26
     },
     {
       "type": "timeseries",
@@ -1192,9 +1287,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 62
+        "y": 69
       },
-      "id": 24
+      "id": 27
     },
     {
       "type": "timeseries",
@@ -1264,9 +1359,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 62
+        "y": 69
       },
-      "id": 25
+      "id": 28
     }
   ]
 }

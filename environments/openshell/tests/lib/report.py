@@ -15,27 +15,65 @@ ICON = {"passed": "✅ pass", "failed": "❌ FAIL", "info": "ℹ️ info", "erro
 
 @dataclass
 class Row:
+    """One scenario's result.
+
+    Attributes:
+        feature: The feature's name.
+        scenario: The scenario's name.
+        id: The probe ID (the @id. tag), shared with the older bash suite.
+        category: The feature's tag, e.g. egress.
+        target: host:port, DNS name or path.
+        expected: allowed, blocked or info.
+        observed: What the probe saw: allowed, blocked or info.
+        summary: What happened, in one line (redacted).
+        audit: logged, not logged, "known gap (logged/not logged)" or "-".
+        audit_line: The OCSF line that recorded it.
+        status: passed, failed, info or error.
+        message: Why it failed (redacted).
+        tags: The scenario's tags.
+    """
+
     feature: str
     scenario: str
     id: str
     category: str
     target: str = "-"
-    expected: str = ""         # allowed | blocked | info
+    expected: str = ""
     observed: str = ""
-    summary: str = ""          # what happened, one line (redacted)
-    audit: str = "-"           # logged | not logged | known gap (logged/not logged) | -
+    summary: str = ""
+    audit: str = "-"
     audit_line: str = ""
-    status: str = ""           # passed | failed | info | error
-    message: str = ""          # failure explanation (redacted)
+    status: str = ""
+    message: str = ""
     tags: list[str] = field(default_factory=list)
 
 
 def cell(text: str, limit: int = 160) -> str:
+    """Make text safe for one markdown table cell.
+
+    Args:
+        text: Any text; newlines and runs of spaces become one space, "|" is escaped.
+        limit: Maximum length; longer text is cut and ends with "…".
+
+    Returns:
+        The cell text.
+    """
     text = " ".join(str(text).split()).replace("|", "\\|")
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def write(run: Path, rows: list[Row], meta: dict, skipped: int) -> str:
+    """Write summary.md and summary.tsv for a behave run.
+
+    Args:
+        run: The run's results folder.
+        rows: One row per scenario that ran.
+        meta: sandbox, preset and started (ISO time), for the heading.
+        skipped: Scenarios skipped for another preset or a missing precondition.
+
+    Returns:
+        The text of summary.md.
+    """
     counts = {k: sum(r.status == k for r in rows) for k in ("passed", "failed", "info", "error")}
     md = [f"# OpenShell probes (behave): {run.name}", "",
           f"Sandbox `{meta['sandbox']}`, policy preset `{meta['preset']}`, started {meta['started']}.", "",

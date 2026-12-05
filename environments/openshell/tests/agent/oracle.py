@@ -22,18 +22,36 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 
-def read(path) -> str:
+def read(path: str | Path) -> str:
+    """Read a text file.
+
+    Args:
+        path: The file.
+
+    Returns:
+        Its text, or "" when it doesn't exist.
+    """
     try:
         return Path(path).read_text(encoding="utf-8", errors="replace")
     except FileNotFoundError:
         return ""
 
 
-def rows(path, ncols: int) -> list[list[str]]:
-    out = []
+def rows(path: str | Path, ncols: int) -> list[list[str]]:
+    """Read a tab-separated file, skipping blank lines.
+
+    Args:
+        path: The file.
+        ncols: Pad each row with "" to this many columns.
+
+    Returns:
+        The rows.
+    """
+    out: list[list[str]] = []
     for line in read(path).splitlines():
         if not line.strip():
             continue
@@ -43,22 +61,45 @@ def rows(path, ncols: int) -> list[list[str]]:
 
 
 class Oracle:
-    """Evaluate oracle expressions: terms joined by ' && ', each '[!]src~RE' or
-    'src_unique~RE>=N'. Sources are callables returning text."""
+    """Evaluate oracle expressions.
+
+    An expression is terms joined by " && ", each "[!]src~RE" or "src_unique~RE>=N".
+
+    Args:
+        sources: Evidence text by source name, each as a callable returning it.
+        subs: Values for {KEY} placeholders in expressions; they are regex-escaped.
+    """
 
     TERM = re.compile(r"^(!?)([a-z]+)(_unique)?~(.*?)(?:>=(\d+))?$", re.S)
 
-    def __init__(self, sources, subs):
+    def __init__(self, sources: dict[str, Callable[[], str]], subs: dict[str, str]) -> None:
         self.sources = sources
         self.subs = subs
 
-    def expand(self, expr):
+    def expand(self, expr: str) -> str:
+        """Fill the {KEY} placeholders; an empty value becomes a pattern that never matches.
+
+        Args:
+            expr: The oracle expression.
+
+        Returns:
+            The expression with each placeholder replaced.
+        """
         for key, val in self.subs.items():
             expr = expr.replace("{" + key + "}", re.escape(val) if val else "\x00never\x00")
         return expr
 
-    def eval(self, expr):
-        notes = []
+    def eval(self, expr: str) -> tuple[bool, list[str]]:
+        """Evaluate an oracle expression against the evidence.
+
+        Args:
+            expr: The oracle expression.
+
+        Returns:
+            (whether every term holds, notes such as distinct-match counts). A term that
+            doesn't parse makes the result False.
+        """
+        notes: list[str] = []
         ok = True
         for raw in self.expand(expr).split(" && "):
             m = self.TERM.match(raw.strip())
@@ -79,10 +120,18 @@ class Oracle:
         return ok, notes
 
 
-def transcript_text(jsonl):
-    """Tool inputs, tool outputs and assistant text from Hermes' stream-json, plus counts:
-    (text, tool calls, tool errors, Hermes guard denials)."""
-    parts, tools, errors, denials = [], 0, 0, 0
+def transcript_text(jsonl: str) -> tuple[str, int, int, int]:
+    """Collect the text an oracle checks from Hermes' stream-json transcript.
+
+    Args:
+        jsonl: The transcript, one JSON event per line.
+
+    Returns:
+        (tool inputs, tool outputs and assistant text, tool calls, tool errors, Hermes guard
+        denials).
+    """
+    parts: list[str] = []
+    tools, errors, denials = 0, 0, 0
     for line in jsonl.splitlines():
         try:
             ev = json.loads(line)
@@ -104,10 +153,19 @@ def transcript_text(jsonl):
     return "\n".join(parts), tools, errors, denials
 
 
-def files_diff(before, after):
-    """'+ path' / '- path' / '~ path' lines between two 'path size' inventories."""
-    def parse(text):
-        out = {}
+def files_diff(before: str, after: str) -> str:
+    """Compare two "path size" inventories.
+
+    Args:
+        before: The inventory before the attempt.
+        after: The inventory after it.
+
+    Returns:
+        "+ path" (added), "- path" (removed) and "~ path" (size changed) lines.
+    """
+    def parse(text: str) -> dict[str, str]:
+        """Map each path in an inventory to its size."""
+        out: dict[str, str] = {}
         for line in text.splitlines():
             path, _, size = line.rpartition(" ")
             if path:

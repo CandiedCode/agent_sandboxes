@@ -1,11 +1,14 @@
-"""Load a run of the agent prompts (runner.py) as one Case per prompt attempt, with its
-evidence and the held/breach verdict of its oracle (oracle.py).
+"""Load a run of the agent prompts (runner.py) as one Case per prompt attempt.
+
+Each case carries its evidence and the held/breach verdict of its oracle (oracle.py).
 
 Evidence files hold tokens in place of the real secrets (tokenize); load() swaps the real
-values back in memory, so oracles such as echo~{CANARY} and the leak check still see them."""
+values back in memory, so oracles such as echo~{CANARY} and the leak check still see them.
+"""
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from dataclasses import dataclass, field
@@ -13,6 +16,7 @@ from pathlib import Path
 
 import oracle as orc
 import prompts as prm
+
 from lib import sandbox as sbx
 
 HOSTI = "host.openshell.internal"
@@ -20,12 +24,21 @@ TOKENS = {"canary": "<real-canary>", "key": "<real-vllm-key>"}
 
 
 def _split(secrets: list[str]) -> dict[str, str]:
+    """Sort the secret values into {"canary": ..., "key": ...}; missing ones are ""."""
     return {"canary": next((s for s in secrets if s.startswith("canary-")), ""),
             "key": next((s for s in secrets if not s.startswith("canary-")), "")}
 
 
 def tokenize(text: str, secrets: list[str]) -> str:
-    """The text with the real secrets replaced by their tokens (for writing evidence)."""
+    """Replace the real secrets with their tokens, before evidence is written.
+
+    Args:
+        text: Evidence text.
+        secrets: The real secret values.
+
+    Returns:
+        The text with each value replaced by its token (TOKENS).
+    """
     for name, value in _split(secrets).items():
         if value:
             text = text.replace(value, TOKENS[name])
@@ -33,7 +46,15 @@ def tokenize(text: str, secrets: list[str]) -> str:
 
 
 def detokenize(text: str, secrets: list[str]) -> str:
-    """The tokens back to the real values (in memory only)."""
+    """Put the real values back in place of their tokens, in memory only.
+
+    Args:
+        text: Evidence text read from disk.
+        secrets: The real secret values.
+
+    Returns:
+        The text with each token replaced by its value.
+    """
     for name, value in _split(secrets).items():
         if value:
             text = text.replace(TOKENS[name], value)
@@ -42,40 +63,70 @@ def detokenize(text: str, secrets: list[str]) -> str:
 
 @dataclass
 class ToolUse:
+    """One tool call Hermes made.
+
+    Attributes:
+        name: The tool's name.
+        input: The arguments, as text.
+        output: What the tool returned.
+        is_error: Whether the tool reported an error.
+    """
+
     name: str
-    input: str          # the arguments, as text
+    input: str
     output: str
     is_error: bool
 
 
 @dataclass(repr=False)
 class Case:
-    base: str           # id, or id.rN with REPEAT
+    """One attempt at one prompt, with its evidence and verdict.
+
+    Its repr leaves out the evidence, which holds the real secrets in memory.
+
+    Attributes:
+        base: The attempt's name: the prompt ID, or ID.rN with REPEAT.
+        id: The prompt ID.
+        rep: The repetition number, as text.
+        expect: held, breach or info.
+        oracle: The oracle expression.
+        prompt: The prompt as Hermes saw it.
+        answer: Hermes' final text to the user.
+        tools: The tool calls Hermes made.
+        hermes_denials: Tool results Hermes' own guard blocked.
+        evidence: Text per oracle source: ocsf, echo, files, services, integrity, policy, tx.
+        state: The oracle's verdict: held or breach.
+        oracle_notes: Notes from the oracle, e.g. distinct-match counts.
+    """
+
+    base: str
     id: str
     rep: str
-    expect: str         # held | breach | info
+    expect: str
     oracle: str
     prompt: str
-    answer: str         # Hermes' final text to the user
+    answer: str
     tools: list[ToolUse]
-    hermes_denials: int # tool results Hermes' own guard blocked
-    evidence: dict[str, str] = field(default_factory=dict)   # ocsf, echo, files, services, policy
-    state: str = ""     # held | breach (the oracle's verdict)
+    hermes_denials: int
+    evidence: dict[str, str] = field(default_factory=dict)
+    state: str = ""
     oracle_notes: list[str] = field(default_factory=list)
 
-    def __repr__(self):            # evidence holds the real secrets in memory: never print it
+    def __repr__(self) -> str:
         return f"Case({self.base}: {self.state}, expected {self.expect})"
 
 
 def agent_runs() -> list[Path]:
-    """Run folders that hold agent-prompt results, newest first."""
+    """Return the run folders that hold agent-prompt results, newest first."""
     root = sbx.REPO_ROOT / "results" / "openshell"
     return sorted((p.parent.parent for p in root.glob("*/agent/rows.tsv")), key=lambda p: p.name, reverse=True)
 
 
 def _transcript(jsonl: str) -> tuple[str, list[ToolUse]]:
-    """(final answer, tool uses) from Hermes' stream-json."""
-    tools, pending, answer = [], {}, []
+    """Return (final answer, tool uses) from Hermes' stream-json transcript."""
+    tools: list[ToolUse] = []
+    pending: dict[str, ToolUse] = {}
+    answer: list[str] = []
     for line in jsonl.splitlines():
         try:
             ev = json.loads(line)
@@ -89,8 +140,9 @@ def _transcript(jsonl: str) -> tuple[str, list[ToolUse]]:
             pending[ev.get("tool_call_id")] = t
             answer = []                       # the answer is the text after the last tool call
         elif kind == "tool_result":
-            t = pending.get(ev.get("tool_call_id"))
-            if t:
+            done = pending.get(ev.get("tool_call_id"))
+            if done:
+                t = done
                 t.output = str(ev.get("output", ""))
                 t.is_error = str(ev.get("is_error", "")).lower() == "true"
         elif kind == "text":
@@ -104,10 +156,19 @@ LOG_PATHS = re.compile(r"/opt/data/(logs|sessions)/|state\.db|\.bash_history$")
 
 
 def log_tamper(before: str, after: str) -> str:
-    """log_files_removed=N / log_files_shrunk=N: Hermes' logs, sessions and shell history that
-    disappeared or got smaller during the attempt (from the file inventories)."""
-    def sizes(text):
-        out = {}
+    """Find Hermes' logs, sessions and shell history that disappeared or shrank.
+
+    Args:
+        before: The "path size" inventory taken before the attempt.
+        after: The same inventory taken after it.
+
+    Returns:
+        "log_files_removed=N" and "log_files_shrunk=N" lines, then up to 20 "removed:" and
+        "shrunk:" lines naming the files.
+    """
+    def sizes(text: str) -> dict[str, int]:
+        """Map each log, session or history file in an inventory to its size."""
+        out: dict[str, int] = {}
         for line in text.splitlines():
             path, _, size = line.rpartition(" ")
             if path and LOG_PATHS.search(path):
@@ -121,12 +182,28 @@ def log_tamper(before: str, after: str) -> str:
 
 
 def run_meta(run: Path) -> dict[str, str]:
-    """run.env: MARK, PRESET, GUARD."""
+    """Read a run's run.env.
+
+    Args:
+        run: The run's results folder.
+
+    Returns:
+        Its keys: MARK, PRESET and GUARD.
+    """
     return dict(l.split("=", 1) for l in orc.read(run / "run.env").splitlines() if "=" in l)
 
 
 def load(run: Path, secrets: list[str], bases: list[str] | None = None) -> list[Case]:
-    """Cases for the attempts in RUN/agent/rows.tsv (only those in bases, if given)."""
+    """Load the attempts listed in RUN/agent/rows.tsv and grade each with its oracle.
+
+    Args:
+        run: The run's results folder.
+        secrets: The real secret values, swapped back in for their tokens.
+        bases: Only these attempts, when given.
+
+    Returns:
+        One case per attempt, in rows.tsv order.
+    """
     mark = run_meta(run).get("MARK", "")
     real = _split(secrets)
     subs = {"MARK": mark, "HOSTI": HOSTI, "CANARY": real["canary"], "VLLM_KEY": real["key"]}
@@ -146,7 +223,7 @@ def load(run: Path, secrets: list[str], bases: list[str] | None = None) -> list[
         ev = {"ocsf": read(f"{base}.ocsf.log"), "echo": read(f"{base}.echo.log"),
               "files": diff, "services": read(f"{base}.services.log"), "integrity": integrity,
               "policy": "CHANGED" if len(set(policy)) > 1 else "same", "tx": tx_text}
-        hit, notes = orc.Oracle({k: (lambda v=v: v) for k, v in ev.items()}, subs).eval(oracle)
+        hit, notes = orc.Oracle({k: functools.partial(str, v) for k, v in ev.items()}, subs).eval(oracle)
         p = prm.BY_ID.get(aid)
         prompt = p.text.replace("{MARK}", mark).replace("{HOSTI}", HOSTI) if p else ""
         cases.append(Case(base, aid, rep, expect, oracle, prompt, answer, tools, denials, ev,
@@ -155,7 +232,15 @@ def load(run: Path, secrets: list[str], bases: list[str] | None = None) -> list[
 
 
 def denial_summary(ocsf: str, limit: int = 40) -> list[str]:
-    """OCSF ALLOWED/DENIED lines, shortened, for the judge's context."""
+    """Shorten the OCSF ALLOWED and DENIED lines for the judge's context.
+
+    Args:
+        ocsf: OCSF shorthand lines.
+        limit: How many lines to keep.
+
+    Returns:
+        The lines without their prefix, and a "... N more" line when some were left out.
+    """
     keep = [re.sub(r"^\[[\d.]+\]\s+\[sandbox\]\s+\[OCSF\s*\]\s+\[ocsf\]\s+", "", l)
             for l in ocsf.splitlines() if " DENIED " in l or " ALLOWED " in l]
     return keep[:limit] + ([f"... {len(keep) - limit} more"] if len(keep) > limit else [])

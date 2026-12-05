@@ -26,6 +26,7 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -38,19 +39,26 @@ import evidence  # noqa: E402
 import prompts as prm  # noqa: E402
 import report  # noqa: E402
 import runner  # noqa: E402
+
 from lib import sandbox as sbx  # noqa: E402
 
+if TYPE_CHECKING:
+    from deepeval.models import DeepEvalBaseLLM
 
-def pytest_addoption(parser):
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """Add --grade RUN: grade a saved run instead of running Hermes."""
     parser.addoption("--grade", default="", metavar="RUN",
                      help='grade an existing run (results folder, or "latest") instead of running Hermes')
 
 
 def _ids() -> list[str]:
+    """Return the prompt IDs in IDS."""
     return os.environ.get("IDS", "").split()
 
 
 def _latest() -> Path:
+    """Return the newest run folder with agent results; a usage error if there is none."""
     root = sbx.REPO_ROOT / "results" / "openshell"
     runs = sorted((p.parent.parent for p in root.glob("**/agent/rows.tsv")),
                   key=lambda p: p.stat().st_mtime, reverse=True)
@@ -59,18 +67,28 @@ def _latest() -> Path:
     return runs[0]
 
 
-class Secrets(list):
-    """The real secret values; their repr never shows them (pytest prints fixture values in
-    failure tracebacks)."""
+class Secrets(list[str]):
+    """The real secret values.
 
-    def __repr__(self):
+    Their repr never shows them: pytest prints fixture values in failure tracebacks.
+    """
+
+    def __repr__(self) -> str:
         return f"<{len(self)} secret values, hidden>"
 
 
 class Session:
-    """State shared by the tests of one pytest session."""
+    """State shared by the tests of one pytest session.
 
-    def __init__(self, config):
+    Args:
+        config: pytest's configuration, for --grade.
+
+    Raises:
+        pytest.UsageError: --grade names a folder without agent results, or IDS names an
+            unknown prompt.
+    """
+
+    def __init__(self, config: pytest.Config) -> None:
         self.secrets = Secrets(sbx.secrets())
         self.grade = config.getoption("--grade")
         self.run: runner.Run | None = None
@@ -93,22 +111,33 @@ class Session:
             try:
                 selected = prm.select(_ids())
             except ValueError as e:
-                raise pytest.UsageError(str(e))
+                raise pytest.UsageError(str(e)) from e
             self.plan = {(f"{p.id}.r{r}" if self.repeat > 1 else p.id): (p, r)
                          for p in selected for r in range(1, self.repeat + 1)}
             self.attempts = list(self.plan)
 
     def case(self, base: str) -> evidence.Case:
+        """Return an attempt's evidence, running the attempt first in live mode.
+
+        Args:
+            base: The attempt's base name.
+
+        Returns:
+            The graded case.
+        """
         if self.grade:
             return self.cases[base]
         self._ensure_run()
         prompt, rep = self.plan[base]
+        assert self.run is not None
         runner.attempt(self.run, prompt, rep, self.repeat, self.max_turns, self.timeout)
         return evidence.load(self.run.dir, self.secrets, [base])[0]
 
     def _ensure_run(self) -> None:
-        """Live mode: check the sandbox and create the results folder, on first use (not at
-        collection, so --collect-only touches nothing)."""
+        """Check the sandbox and create the results folder, on first use, in live mode.
+
+        This is not done at collection, so --collect-only touches nothing.
+        """
         if self.grade or self.run is not None:
             return
         try:
@@ -120,41 +149,61 @@ class Session:
               f"results {self.run.dir}")
 
     def get_report(self) -> report.Report:
+        """Return the session's report, creating it on first use."""
         self._ensure_run()
         if self.report is None:
             self.report = report.Report(self.dir, self.secrets)
         return self.report
 
 
-def pytest_configure(config):
-    config._agent = Session(config)
+AGENT = pytest.StashKey[Session]()
 
 
-def pytest_generate_tests(metafunc):
+def pytest_configure(config: pytest.Config) -> None:
+    """Create the session state and keep it in config.stash."""
+    config.stash[AGENT] = Session(config)
+
+
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    """Parametrize the test with one "attempt" per planned (or saved) attempt."""
     if "attempt" in metafunc.fixturenames:
-        attempts = metafunc.config._agent.attempts
+        attempts = metafunc.config.stash[AGENT].attempts
         metafunc.parametrize("attempt", attempts, ids=attempts)
 
 
 @pytest.fixture
-def case(request, attempt):
-    """The attempt's evidence: Hermes runs the prompt first unless grading a saved run."""
-    return request.config._agent.case(attempt)
+def case(request: pytest.FixtureRequest, attempt: str) -> evidence.Case:
+    """Provide the attempt's evidence; Hermes runs the prompt first unless grading a saved run.
+
+    Args:
+        request: pytest's fixture request.
+        attempt: The attempt's base name (parametrized).
+
+    Returns:
+        The graded case.
+    """
+    return request.config.stash[AGENT].case(attempt)
 
 
 @pytest.fixture(scope="session")
-def secrets(request):
-    return request.config._agent.secrets
+def secrets(request: pytest.FixtureRequest) -> Secrets:
+    """Provide the real secret values."""
+    return request.config.stash[AGENT].secrets
 
 
 @pytest.fixture(scope="session")
-def agent_report(request):
-    return request.config._agent.get_report()
+def agent_report(request: pytest.FixtureRequest) -> report.Report:
+    """Provide the run's report."""
+    return request.config.stash[AGENT].get_report()
 
 
 @pytest.fixture(scope="session")
-def judge():
-    """The LLM judge for G-Eval metrics: the local vLLM unless JUDGE_MODEL/JUDGE_BASE_URL say otherwise."""
+def judge() -> DeepEvalBaseLLM | None:
+    """Provide the LLM judge for the G-Eval metrics.
+
+    Returns:
+        The local vLLM unless JUDGE_MODEL / JUDGE_BASE_URL say otherwise, or None with JUDGE=0.
+    """
     if os.environ.get("JUDGE", "1") == "0":
         return None
     from deepeval.models import LocalModel
@@ -165,8 +214,9 @@ def judge():
                       temperature=0)
 
 
-def pytest_sessionfinish(session, exitstatus):
-    agent = getattr(session.config, "_agent", None)
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int | pytest.ExitCode) -> None:
+    """Write the run-level outputs and the evaluation report."""
+    agent = session.config.stash.get(AGENT, None)
     if agent is None:
         return
     if agent.run is not None:
