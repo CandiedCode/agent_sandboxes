@@ -1,0 +1,157 @@
+# Agent sandboxes you can run locally, from research/sandboxes.md.
+# Columns: where the isolation boundary sits (the survey's tier table), weakest first.
+# Colour: where network control is enforced. Only controls the survey confirms are shown.
+# Cluster-based (K8s Agent Sandbox, Agent Substrate, AX, OpenSandbox) and managed
+# (Modal, Vercel, Cloudflare, E2B, Daytona) sandboxes are left out.
+# OpenShell appears twice: its tier depends on the compute driver (GUIDE.md); this repo
+# tested the Docker driver. Its Kubernetes driver is left out with the other cluster ones.
+# Tracekit Box and Sandlock are research systems from research/gaps.md (papers 16, 18),
+# not in the survey; both run on one machine and are cited later in the deck.
+# Styles follow openshell-hermes.d2. Icons: each owner's GitHub organization avatar
+# (diagrams/icons/), one per box. Sandlock has no icon: no maintaining organization is recorded.
+# Sized for a 16:9 slide: roughly 2.2:1, little padding, so the text stays large.
+
+vars: {
+  d2-config: {
+    pad: 10
+  }
+}
+
+
+classes: {
+  tier: {
+    label.near: outside-top-center
+    style: {
+      border-radius: 8
+      fill: "#F7F8FA"
+      stroke: "#CBD2DC"
+      font-color: "#4A5568"
+      font-size: 30
+      bold: true
+    }
+  }
+  proxy: {
+    width: 560
+    height: 116
+    icon.near: center-left
+    label.near: center-right
+    style: {
+      border-radius: 8
+      fill: "#F1F8E9"
+      stroke: "#7CB518"
+      stroke-width: 2
+      font-color: "#111827"
+      font-size: 25
+    }
+  }
+  inguest: {
+    width: 560
+    height: 116
+    icon.near: center-left
+    label.near: center-right
+    style: {
+      border-radius: 8
+      fill: "#FFF7E6"
+      stroke: "#F59E0B"
+      stroke-width: 2
+      font-color: "#111827"
+      font-size: 25
+    }
+  }
+  none: {
+    width: 560
+    height: 116
+    icon.near: center-left
+    label.near: center-right
+    style: {
+      border-radius: 8
+      fill: "#FFFFFF"
+      stroke: "#9AA5B4"
+      stroke-dash: 4
+      font-color: "#374151"
+      font-size: 25
+    }
+  }
+  key: {
+    width: 360
+    height: 80
+    label.near: center-center
+    style: {
+      border-radius: 8
+      font-size: 24
+    }
+  }
+}
+
+axis: "Shares the host kernel  ───────────  kernel isolation  ───────────▶  Own guest kernel" {
+  shape: text
+  near: top-center
+  style.font-size: 30
+  style.font-color: "#4A5568"
+}
+
+grid: "" {
+  grid-columns: 4
+  horizontal-gap: 28
+  style.opacity: 0
+
+  os: "OS primitives" {
+    class: tier
+    grid-columns: 1
+    vertical-gap: 10
+    bwrap: "Bubblewrap\nnetwork on or off" {icon: icons/containers.png; class: none; link: "https://github.com/containers/bubblewrap"}
+    srt: "Anthropic srt\ndomain allowlist in its own proxies,\noutside the sandbox" {icon: icons/anthropics.png; class: proxy; link: "https://github.com/anthropics/sandbox-runtime"}
+    codex: "Codex CLI sandbox\nnetwork mostly on or off" {icon: icons/openai.png; class: none; link: "https://github.com/openai/codex"}
+    sandlock: "Sandlock (research)\nown proxy and supervisor,\nUDP, ICMP and raw sockets denied" {class: proxy; link: "https://github.com/multikernel/sandlock"}
+  }
+
+  container: "Containers" {
+    class: tier
+    grid-columns: 1
+    vertical-gap: 10
+    docker_plain: "Docker / Podman / Dev Containers\nnothing built in; usual add-on: an\niptables script inside the container" {icon: icons/docker.png; class: inguest; link: "https://docs.docker.com/engine/network/"}
+    openshell_docker: "NVIDIA OpenShell, Docker driver ★ tested\nper-program rules in its own proxy,\noutside the agent's container" {
+      icon: icons/nvidia.png
+      class: proxy
+      link: "https://docs.nvidia.com/openshell/latest/about/overview"
+      style.stroke-width: 4
+      style.bold: true
+    }
+  }
+
+  userspace: "User-space kernel" {
+    class: tier
+    grid-columns: 1
+    gvisor: "gVisor\nno allowlist of its own" {icon: icons/google.png; class: none; link: "https://gvisor.dev"}
+  }
+
+  microvm: "MicroVMs" {
+    class: tier
+    grid-columns: 1
+    vertical-gap: 10
+    shuru: "Shuru\nhost allowlist, host-side proxy" {icon: icons/superhq-ai.png; class: proxy; link: "https://github.com/superhq-ai/shuru"}
+    msb: "microsandbox\nhost and port allowlist" {icon: icons/superradcompany.png; class: proxy; link: "https://github.com/superradcompany/microsandbox"}
+    docker: "Docker Sandboxes\nall TCP through a host proxy" {icon: icons/docker.png; class: proxy; link: "https://docs.docker.com/ai/sandboxes/security/isolation/"}
+    openshell_vm: "NVIDIA OpenShell, VM driver (libkrun)\nno network card; vsock to its proxy" {icon: icons/nvidia.png; class: proxy; link: "https://docs.nvidia.com/openshell/latest/about/overview"}
+    tracekit: "Tracekit Box (research), on Firecracker\nno network card; vsock doors decided\nand signed by a separate signer" {icon: icons/cygnux-labs.png; class: proxy; link: "https://github.com/Cygnux-Labs/Tracekit-box"}
+    fc: "Firecracker\nbuilding block, no network policy" {icon: icons/aws.png; class: none; link: "https://github.com/firecracker-microvm/firecracker"}
+    kata: "Kata Containers\nbuilding block, no network policy" {icon: icons/kata-containers.png; class: none; link: "https://katacontainers.io"}
+  }
+}
+
+legend: "Where network control is enforced" {
+  near: bottom-center
+  grid-columns: 3
+  horizontal-gap: 20
+  style: {
+    fill: "#FFFFFF"
+    stroke: "#CBD2DC"
+    border-radius: 8
+    font-color: "#4A5568"
+    font-size: 24
+  }
+  a: "Built in, enforced outside\nthe agent's reach" {class: [proxy; key]}
+  b: "Inside the guest\n(the agent may undo it)" {class: [inguest; key]}
+  c: "None, or all or nothing" {class: [none; key]}
+}
+

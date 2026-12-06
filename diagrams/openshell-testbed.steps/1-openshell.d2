@@ -1,0 +1,64 @@
+# Frame 1 of the Testbed drill-down: OpenShell architecture with the policy lifecycle,
+# laid out to match the reference drawing.
+#
+# Uses the TALA layout engine (bundled with d2), not ELK: TALA honours absolute top/left, so
+# every shape below is top-level with fixed coordinates; the group boxes are plain shapes drawn
+# behind their children, and the group titles are text shapes.
+#
+# Two connectors pass through invisible 2x2 waypoints (wp, wa, wb) so TALA routes them the way
+# the reference does. d2 leaves a small gap at each waypoint; 1-openshell.post.py, run by
+# `make diagrams/steps` after rendering, joins the pieces into single lines.
+vars: {d2-config: {layout-engine: tala; pad: 0}}
+g1: "USER INTERFACES" {shape: text; top: 20; left: 45; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
+ui: "" {top: 50; left: 40; width: 760; height: 82; style: {fill: "#F7F8FA"; stroke: "#CBD2DC"; stroke-width: 1; border-radius: 12; font-size: 17; bold: true; font-color: "#111827"}}
+g2: "EXTERNAL SERVICES" {shape: text; top: 20; left: 845; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
+ext: "" {top: 50; left: 840; width: 400; height: 82; style: {fill: "#F7F8FA"; stroke: "#CBD2DC"; stroke-width: 1; border-radius: 12; font-size: 17; bold: true; font-color: "#111827"}}
+g3: "GATEWAY (CONTROL PLANE)" {shape: text; top: 190; left: 45; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
+gw: "" {top: 220; left: 40; width: 360; height: 450; style: {fill: "#F7F8FA"; stroke: "#CBD2DC"; stroke-width: 1; border-radius: 12; font-size: 17; bold: true; font-color: "#111827"}}
+g4: "OPENSHELL RUNTIME (DATA PLANE)" {shape: text; top: 190; left: 485; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
+rt: "" {top: 220; left: 480; width: 760; height: 450; style: {fill: "#FFFFFF"; stroke: "#9AA5B4"; stroke-width: 1; border-radius: 12; font-size: 17; bold: true; font-color: "#111827"; stroke-dash: 4}}
+g5: "POLICY LIFECYCLE" {shape: text; top: 724; left: 45; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
+lc: "" {top: 754; left: 40; width: 1200; height: 100; style: {fill: "#F7F8FA"; stroke: "#CBD2DC"; stroke-width: 1; border-radius: 12; font-size: 17; bold: true; font-color: "#111827"}}
+cli: "CLI" {top: 66; left: 75; width: 180; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 17; bold: true; font-color: "#111827"}}
+sdk: "SDK" {top: 66; left: 310; width: 180; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 17; bold: true; font-color: "#111827"}}
+tui: "TUI" {top: 66; left: 545; width: 180; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 17; bold: true; font-color: "#111827"}}
+services: "Services\nAPIs and tools" {top: 66; left: 865; width: 160; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+models: "Models\ninference APIs" {top: 66; left: 1045; width: 170; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+api: "API Server\nAPI, authentication, lifecycle, relays" {top: 260; left: 85; width: 290; height: 70; style: {fill: "#EEF5FF"; stroke: "#3B82F6"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+prover: "Policy prover" {top: 370; left: 85; width: 290; height: 50; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 17; bold: true; font-color: "#111827"}}
+state: "Durable state\nsandboxes · policies · providers · settings" {top: 460; left: 85; width: 290; height: 70; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+compute: "Compute driver\nplaces and fences each sandbox" {top: 570; left: 85; width: 290; height: 70; style: {fill: "#F1F8E9"; stroke: "#7CB518"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+sup: "Supervisor\nGOVERNS THE AGENT\n\nPolicy evaluation\nCredential resolution\nDNS and proxying\nAgent session multiplexing\n\nMaintains the gateway session" {top: 285; left: 530; width: 240; height: 290; style: {fill: "#EEF5FF"; stroke: "#3B82F6"; stroke-width: 2; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"}}
+iso: "SANDBOX · NETWORK ISOLATED\n(CONTAINER · VM)" {top: 270; left: 880; width: 315; height: 270; label.near: top-center; style: {fill: "#FFFFFF"; stroke: "#7CB518"; stroke-width: 2; border-radius: 12; font-size: 11; bold: true; font-color: "#374151"; stroke-dash: 5}}
+sandbox: "Sandbox\nprocess owner and syscall boundary" {top: 332; left: 910; width: 255; height: 86; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+agent: "Agent (hermes)\nuntrusted workload" {top: 450; left: 910; width: 255; height: 60; style: {fill: "#1F2937"; stroke: "#1F2937"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#FFFFFF"}}
+# Hermes Agent logo (NousResearch/hermes-agent), placed over the left end of the Agent box.
+hermes_logo: "" {shape: image; icon: ../icons/hermes-agent.png; top: 456; left: 918; width: 48; height: 48}
+x: "✕" {shape: text; top: 528; left: 1029; style: {font-color: "#DC2626"; font-size: 20; bold: true}}
+rule: "WORKLOAD NETWORK RULE\nDeny all egress\nexcept to the supervisor" {top: 570; left: 880; width: 315; height: 84; style: {fill: "#F1F8E9"; stroke: "#7CB518"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+reloads: "Policy reloads\nsupervisor retries" {top: 769; left: 65; width: 270; height: 68; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+approve: "You approve\nmanual by default\nor auto — no new risk found" {top: 769; left: 355; width: 270; height: 68; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+checks: "Gateway prover checks\nflags risky new access" {top: 769; left: 645; width: 270; height: 68; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+proposes: "Agent proposes\nvia policy.local" {top: 769; left: 935; width: 270; height: 68; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+ui -> api: "gRPC / HTTP" {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+api -> prover: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+prover -> state: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+state -> compute: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+sup -> api: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+compute -> rt: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+sandbox -> agent: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+proposes -> checks: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+checks -> approve: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+approve -> reloads: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+wa: "" {top: 294; left: 59; width: 2; height: 2; style: {fill: transparent; stroke: transparent}}
+wb: "" {top: 493; left: 59; width: 2; height: 2; style: {fill: transparent; stroke: transparent}}
+api -> wa: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}; target-arrowhead.shape: none}
+wa -> wb: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}; target-arrowhead.shape: none}
+wb -> state: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+agent -> x: {style: {stroke: "#DC2626"; stroke-width: 2; stroke-dash: 3}}
+wp: "" {top: 161; left: 1039; width: 2; height: 2; style: {fill: transparent; stroke: transparent}}
+sup -> wp: "POLICY-APPROVED EGRESS" {style: {stroke: "#5A9A08"; stroke-width: 3; font-size: 11; bold: true; font-color: "#374151"}; target-arrowhead.shape: none}
+wp -> ext: {style: {stroke: "#5A9A08"; stroke-width: 3; font-size: 11; bold: true; font-color: "#374151"}}
+sandbox -> sup: "MEDIATED CHANNEL" {style: {stroke: "#5A9A08"; stroke-width: 3; font-size: 11; bold: true; font-color: "#374151"}}
+reloads -> sup: "APPROVED POLICY RELOADED" {style: {stroke: "#4A5568"; stroke-width: 2; stroke-dash: 4; font-size: 11; bold: true; font-color: "#374151"}}
+sup -> proposes: "SUPERVISOR PROPOSES" {style: {stroke: "#4A5568"; stroke-width: 2; stroke-dash: 4; font-size: 11; bold: true; font-color: "#374151"}}
