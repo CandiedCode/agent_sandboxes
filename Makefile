@@ -46,21 +46,28 @@ EBPF_MARK          := /usr/bin/true openshell-ebpf-mark
 diagrams/render: diagrams/steps
 diagrams/render: ## Render diagrams/*.d2 to SVG + PDF and copy the SVGs into the slide deck
 	mkdir -p $(DIAGRAM_OUT) "$(SLIDES_DIR)/public/diagrams"
-	for src in $(DIAGRAM_SRC); do \
+	# As in diagrams/steps, a diagram that sets its own layout-engine (e.g. tala) keeps it.
+	set -e; for src in $(DIAGRAM_SRC); do \
 		name=$$(basename $$src .d2); \
-		$(D2) --layout $(LAYOUT) $$src $(DIAGRAM_OUT)/$$name.svg; \
-		$(D2) --layout $(LAYOUT) $$src $(DIAGRAM_OUT)/$$name.pdf; \
+		if grep -q 'layout-engine:' $$src; then layout=""; else layout="--layout $(LAYOUT)"; fi; \
+		$(D2) $$layout $$src $(DIAGRAM_OUT)/$$name.svg; \
+		$(D2) $$layout $$src $(DIAGRAM_OUT)/$$name.pdf; \
 	done
 	cp $(DIAGRAM_OUT)/*.svg "$(SLIDES_DIR)/public/diagrams/"
 
 # Animation frames: diagrams/<name>.steps/<frame>.d2 -> /diagrams/<name>/<frame>.svg in the deck
 .PHONY: diagrams/steps
 diagrams/steps: ## Render slide animation frames from diagrams/*.steps/*.d2 (SVG only)
-	for src in $(DIAGRAM_STEPS); do \
+	# A frame that sets its own layout-engine (e.g. tala) keeps it: --layout would override it.
+	# A frame with a <frame>.post.py next to it gets that script run on its SVG after rendering.
+	set -e; for src in $(DIAGRAM_STEPS); do \
 		name=$$(basename $$(dirname $$src) .steps); \
+		out=$(DIAGRAM_OUT)/$$name/$$(basename $$src .d2).svg; \
 		mkdir -p $(DIAGRAM_OUT)/$$name "$(SLIDES_DIR)/public/diagrams/$$name"; \
-		$(D2) --layout $(LAYOUT) $$src $(DIAGRAM_OUT)/$$name/$$(basename $$src .d2).svg; \
-		cp $(DIAGRAM_OUT)/$$name/$$(basename $$src .d2).svg "$(SLIDES_DIR)/public/diagrams/$$name/"; \
+		if grep -q 'layout-engine:' $$src; then layout=""; else layout="--layout $(LAYOUT)"; fi; \
+		$(D2) $$layout $$src $$out; \
+		if [ -f "$${src%.d2}.post.py" ]; then python3 -I "$${src%.d2}.post.py" $$out; fi; \
+		cp $$out "$(SLIDES_DIR)/public/diagrams/$$name/"; \
 	done
 
 .PHONY: diagrams/clean

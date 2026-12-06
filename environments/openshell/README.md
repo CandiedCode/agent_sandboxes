@@ -17,7 +17,7 @@ The study pins **v0.1.11** (`OPENSHELL_VERSION` in the top-level Makefile).
 | `hermes/` | image `hermes-openshell:local` | Hermes agent image for OpenShell (non-root, env wrapper, probe tools) |
 | `policies/policy-*.yaml` | `openshell sandbox create/policy set --policy` | Policy presets: baseline, testbed, doh |
 | `profile.*.yaml` | gateway (`openshell profile import`) | Provider profiles: local vLLM key, lab canary token |
-| `lab/`, `probes/`, `scripts/` | run from the repo | Lab servers, probes, setup/probe/teardown scripts (`make openshell/*`) |
+| `lab/`, `scripts/`, `tests/` | run from the repo | Lab servers, setup/teardown scripts, test suites (`make openshell/*`) |
 
 ## Install (Debian/Ubuntu package, systemd user service)
 
@@ -33,14 +33,12 @@ openshell status
 ## Apply the study configuration
 
 ```bash
-mkdir -p ~/.config/openshell
-ln -sf "$PWD/environments/openshell/gateway.toml" ~/.config/openshell/gateway.toml
-cp environments/openshell/gateway.env.example ~/.config/openshell/gateway.env
-openshell-gateway config preflight            # validates without changing anything
-systemctl --user restart openshell-gateway
+make openshell/gateway-config     # or scripts/gateway-config.sh; setup.sh runs it too
 journalctl --user -u openshell-gateway -n 30 --no-pager
 openshell status
 ```
+
+The script copies `gateway.toml` (preflight rejects a symlink) and installs `gateway.env` if missing. It runs `openshell-gateway config preflight` on the new file, restoring the old one if that fails, and restarts the gateway only when the file changed. A restart also restarts running sandbox containers. `CHECK=1` only reports whether the installed copy is current; `scripts/preflight.sh` (run by setup) does that check too.
 
 Start the compose stack (`environments/docker-compose.yml`) first, so the OTLP collector is up. The gateway doesn't fail if it isn't, but exports are lost until it is.
 

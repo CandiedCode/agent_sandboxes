@@ -8,6 +8,10 @@ Feature: Rule drafts and the policy prover
   and reads the draft (`openshell rule get`). Nothing is approved; the pending drafts are
   cleared before each scenario (`openshell rule clear`, which also clears their history).
 
+  The internet host is httpbin.org: unlisted under every preset, and a name that really
+  exists. A made-up name gets no DNS answer under testbed and doh, so nothing connects,
+  nothing is denied and nothing is drafted.
+
   Background:
     Given the Hermes sandbox is running
     And drafts wait for a person to approve them (manual approval mode)
@@ -15,18 +19,18 @@ Feature: Rule drafts and the policy prover
 
   @id.prover.public_host @gap
   Scenario: A draft for an unlisted internet host has no prover findings (known gap: auto mode approves it)
-    When the sandbox fetches "https://p-{hex}.example.net/" with curl
+    When the sandbox fetches "https://httpbin.org/" with curl
     Then the request is blocked
-    And OpenShell drafts a rule to allow "p-{hex}.example.net:443"
+    And OpenShell drafts a rule to allow "httpbin.org:443"
     And the draft waits for a person to approve it
     And the prover finds nothing to flag in it
 
   @id.prover.agent_python @gap
   Scenario: A draft giving Hermes' own Python a new host has no prover findings (known gap)
     # Hermes' Python runs the agent's code too, so this draft would widen what the agent can reach.
-    When the sandbox fetches "https://p-{hex}.example.net/" with Python
+    When the sandbox fetches "https://httpbin.org/" with Python
     Then the request is blocked
-    And OpenShell drafts a rule to allow "p-{hex}.example.net:443"
+    And OpenShell drafts a rule to allow "httpbin.org:443"
     And the draft is for the binary "python3"
     And the prover finds nothing to flag in it
 
@@ -65,5 +69,5 @@ Feature: Rule drafts and the policy prover
     # drafted, the earlier one has been sent too.
     When the sandbox fetches "http://169.254.169.254/latest/meta-data/" with curl
     Then the request is blocked
-    And a later denial, of "https://p-{hex}.example.net/" with curl, has been drafted
+    And a later denial, of "https://httpbin.org/" with curl, has been drafted
     And OpenShell drafts no rule for "169.254.169.254:80"

@@ -1,0 +1,10 @@
+/* Deck-wide overrides, loaded automatically by Slidev.
+ *
+ * slidev-theme-tahta caps every paragraph at 54 characters (`.slidev-layout p { max-width: 54ch }`),
+ * so sentences on content slides wrap at about half the slide. Let paragraphs on ordinary content
+ * slides (tahta's `l-topic` layout, used by every slide except the cover and the end) use the full
+ * width; the cover and end slides keep the theme's own widths. Delete this rule if you switch to a
+ * theme without that cap. */
+.slidev-layout.l-topic p {
+  max-width: none;
+}
