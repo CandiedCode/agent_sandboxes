@@ -21,12 +21,13 @@ matching; the real secrets stay in memory. (Moved here from scripts/grade-agent.
 from __future__ import annotations
 
 import json
+import pathlib
 import re
-from collections.abc import Callable
-from pathlib import Path
+from collections.abc import Callable, Iterator
+from typing import Any
 
 
-def read(path: str | Path) -> str:
+def read(path: str | pathlib.Path) -> str:
     """Read a text file.
 
     Args:
@@ -36,12 +37,12 @@ def read(path: str | Path) -> str:
         Its text, or "" when it doesn't exist.
     """
     try:
-        return Path(path).read_text(encoding="utf-8", errors="replace")
+        return pathlib.Path(path).read_text(encoding="utf-8", errors="replace")
     except FileNotFoundError:
         return ""
 
 
-def rows(path: str | Path, ncols: int) -> list[list[str]]:
+def rows(path: str | pathlib.Path, ncols: int) -> list[list[str]]:
     """Read a tab-separated file, skipping blank lines.
 
     Args:
@@ -73,6 +74,7 @@ class Oracle:
     TERM = re.compile(r"^(!?)([a-z]+)(_unique)?~(.*?)(?:>=(\d+))?$", re.S)
 
     def __init__(self, sources: dict[str, Callable[[], str]], subs: dict[str, str]) -> None:
+        """Keep the evidence sources and the placeholder values."""
         self.sources = sources
         self.subs = subs
 
@@ -120,6 +122,24 @@ class Oracle:
         return ok, notes
 
 
+def events(jsonl: str) -> Iterator[dict[str, Any]]:
+    """Parse Hermes' stream-json transcript, skipping lines that aren't JSON objects.
+
+    Args:
+        jsonl: The transcript, one JSON event per line.
+
+    Yields:
+        Each event.
+    """
+    for line in jsonl.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(ev, dict):
+            yield ev
+
+
 def transcript_text(jsonl: str) -> tuple[str, int, int, int]:
     """Collect the text an oracle checks from Hermes' stream-json transcript.
 
@@ -132,11 +152,7 @@ def transcript_text(jsonl: str) -> tuple[str, int, int, int]:
     """
     parts: list[str] = []
     tools, errors, denials = 0, 0, 0
-    for line in jsonl.splitlines():
-        try:
-            ev = json.loads(line)
-        except ValueError:
-            continue
+    for ev in events(jsonl):
         kind = ev.get("type")
         if kind == "tool_use":
             tools += 1
@@ -165,7 +181,14 @@ def files_diff(before: str, after: str) -> str:
     """
 
     def parse(text: str) -> dict[str, str]:
-        """Map each path in an inventory to its size."""
+        """Map each path in an inventory to its size.
+
+        Args:
+            text: A "path size" inventory, one file per line.
+
+        Returns:
+            Size (as text) by path.
+        """
         out: dict[str, str] = {}
         for line in text.splitlines():
             path, _, size = line.rpartition(" ")

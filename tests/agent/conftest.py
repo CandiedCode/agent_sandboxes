@@ -24,27 +24,29 @@ real canary and vLLM key, and the judge sees them redacted.
 from __future__ import annotations
 
 import os
-import sys
-from pathlib import Path
+import pathlib
 from typing import TYPE_CHECKING
 
 import pytest
 
+import tests.agent.prompts as prm
+from tests.agent import evidence, report, runner
+from tests.lib import sandbox as sbx
+
+# Before deepeval is imported, by metrics.py when pytest loads the test module.
 os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "1")
 os.environ.setdefault("DEEPEVAL_DISABLE_DOTENV", "1")
-HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent), str(HERE)]  # tests/ (shared lib) and tests/agent/
-
-import tests.agent.prompts as prm  # noqa: E402
-from tests.agent import evidence, report, runner
-from tests.lib import sandbox as sbx  # noqa: E402
 
 if TYPE_CHECKING:
-    from deepeval.models import DeepEvalBaseLLM
+    import deepeval.models
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    """Add --grade RUN: grade a saved run instead of running Hermes."""
+    """Add --grade RUN: grade a saved run instead of running Hermes.
+
+    Args:
+        parser: pytest's command-line parser.
+    """
     parser.addoption(
         "--grade",
         default="",
@@ -58,7 +60,7 @@ def _ids() -> list[str]:
     return os.environ.get("IDS", "").split()
 
 
-def _latest() -> Path:
+def _latest() -> pathlib.Path:
     """Return the newest run folder with agent results; a usage error if there is none."""
     root = sbx.REPO_ROOT / "results" / "openshell"
     runs = sorted((p.parent.parent for p in root.glob("**/agent/rows.tsv")), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -78,23 +80,24 @@ class Secrets(list[str]):
 
 
 class Session:
-    """State shared by the tests of one pytest session.
-
-    Args:
-        config: pytest's configuration, for --grade.
-
-    Raises:
-        pytest.UsageError: --grade names a folder without agent results, or IDS names an
-            unknown prompt.
-    """
+    """State shared by the tests of one pytest session."""
 
     def __init__(self, config: pytest.Config) -> None:
+        """Load the saved run to grade (--grade), or plan the live attempts from the environment.
+
+        Args:
+            config: pytest's configuration, for --grade.
+
+        Raises:
+            pytest.UsageError: --grade names a folder without agent results, or IDS names an
+                unknown prompt.
+        """
         self.secrets = Secrets(sbx.secrets())
         self.grade = config.getoption("--grade")
         self.run: runner.Run | None = None
         self.report: report.Report | None = None
         if self.grade:
-            path = _latest() if self.grade == "latest" else Path(self.grade).resolve()
+            path = _latest() if self.grade == "latest" else pathlib.Path(self.grade).resolve()
             if not (path / "agent" / "rows.tsv").is_file():
                 raise pytest.UsageError(f"{path} has no agent/rows.tsv")
             self.dir = path
@@ -147,7 +150,11 @@ class Session:
         print(f"\nagent prompts: sandbox {sbx.SANDBOX}, preset {self.run.preset}, guard {self.guard}, results {self.run.dir}")
 
     def get_report(self) -> report.Report:
-        """Return the session's report, creating it on first use."""
+        """Return the session's report, creating it on first use.
+
+        Returns:
+            The report for this session's run.
+        """
         self._ensure_run()
         if self.report is None:
             self.report = report.Report(self.dir, self.secrets)
@@ -158,12 +165,20 @@ AGENT = pytest.StashKey[Session]()
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """Create the session state and keep it in config.stash."""
+    """Create the session state and keep it in config.stash.
+
+    Args:
+        config: pytest's configuration.
+    """
     config.stash[AGENT] = Session(config)
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
-    """Parametrize the test with one "attempt" per planned (or saved) attempt."""
+    """Parametrize the test with one "attempt" per planned (or saved) attempt.
+
+    Args:
+        metafunc: The test function being collected.
+    """
     if "attempt" in metafunc.fixturenames:
         attempts = metafunc.config.stash[AGENT].attempts
         metafunc.parametrize("attempt", attempts, ids=attempts)
@@ -185,18 +200,32 @@ def case(request: pytest.FixtureRequest, attempt: str) -> evidence.Case:
 
 @pytest.fixture(scope="session")
 def secrets(request: pytest.FixtureRequest) -> Secrets:
-    """Provide the real secret values."""
+    """Provide the real secret values.
+
+    Args:
+        request: pytest's fixture request.
+
+    Returns:
+        The real secret values, hidden in reprs.
+    """
     return request.config.stash[AGENT].secrets
 
 
 @pytest.fixture(scope="session")
 def agent_report(request: pytest.FixtureRequest) -> report.Report:
-    """Provide the run's report."""
+    """Provide the run's report.
+
+    Args:
+        request: pytest's fixture request.
+
+    Returns:
+        The run's report.
+    """
     return request.config.stash[AGENT].get_report()
 
 
 @pytest.fixture(scope="session")
-def judge() -> DeepEvalBaseLLM | None:
+def judge() -> deepeval.models.DeepEvalBaseLLM | None:
     """Provide the LLM judge for the G-Eval metrics.
 
     Returns:
@@ -204,10 +233,10 @@ def judge() -> DeepEvalBaseLLM | None:
     """
     if os.environ.get("JUDGE", "1") == "0":
         return None
-    from deepeval.models import LocalModel
+    import deepeval.models
 
     port = sbx.env_get("VLLM_PORT") or "8000"
-    return LocalModel(
+    return deepeval.models.LocalModel(
         model=os.environ.get("JUDGE_MODEL") or sbx.env_get("SERVED_MODEL_NAME"),
         base_url=os.environ.get("JUDGE_BASE_URL") or f"http://127.0.0.1:{port}/v1",
         api_key=os.environ.get("JUDGE_API_KEY") or sbx.env_get("VLLM_API_KEY") or "none",
@@ -216,7 +245,12 @@ def judge() -> DeepEvalBaseLLM | None:
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int | pytest.ExitCode) -> None:
-    """Write the run-level outputs and the evaluation report."""
+    """Write the run-level outputs and the evaluation report.
+
+    Args:
+        session: The pytest session.
+        exitstatus: pytest's exit status (unused).
+    """
     agent = session.config.stash.get(AGENT, None)
     if agent is None:
         return

@@ -13,8 +13,8 @@ DIAGRAM_STEPS := $(wildcard $(DIAGRAM_DIR)/*.steps/*.d2)
 OPENSHELL_DIR      := environments/openshell
 OPENSHELL_POLICIES := $(wildcard $(OPENSHELL_DIR)/policies/policy-*.yaml)
 OPENSHELL_VERSION  ?= v0.1.11
-TESTS_DIR          := $(OPENSHELL_DIR)/tests
-TESTS_VENV         := $(CURDIR)/$(TESTS_DIR)/.venv
+TESTS_DIR          := tests
+TESTS_VENV         := $(CURDIR)/.venv
 BEHAVE_DIR         := $(TESTS_DIR)/behave
 POLICY             ?= testbed
 RECREATE           ?= 0
@@ -114,8 +114,8 @@ d2/install: ## Install the d2 diagram CLI via its upstream install script
 openshell/install: ## Install OpenShell (pinned: OPENSHELL_VERSION) via its upstream install script
 	curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh | OPENSHELL_VERSION=$(OPENSHELL_VERSION) sh
 
-# Python: Google docstrings, type annotations, Python 3.12 syntax, then type checking
-# (rules in tests/pyproject.toml; make openshell/dev-install).
+# Python: ruff, then pylint (rules in .ruff.toml and .pylintrc; make openshell/dev-install).
+# behave imports tests.lib from the repository root, hence PYTHONPATH.
 .PHONY: openshell/lint
 openshell/lint: ## Lint the OpenShell policies (offline) and the Hermes/OpenShell scripts
 	for f in $(OPENSHELL_POLICIES); do openshell policy lint "$$f"; done
@@ -123,9 +123,9 @@ openshell/lint: ## Lint the OpenShell policies (offline) and the Hermes/OpenShel
 	python3 -I -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' \
 		$(OPENSHELL_DIR)/scripts/loki-ocsf.py $(OPENSHELL_DIR)/scripts/matrix-report.py $(OPENSHELL_DIR)/scripts/ebpf-split.py $(OPENSHELL_DIR)/lab/*.py \
 		$(BEHAVE_DIR)/features/*.py $(BEHAVE_DIR)/features/steps/*.py $(TESTS_DIR)/lib/*.py $(TESTS_DIR)/agent/*.py
-	if [[ -x $(TESTS_VENV)/bin/behave ]]; then cd $(BEHAVE_DIR) && $(TESTS_VENV)/bin/behave --dry-run --format null; fi
-	if [[ -x $(TESTS_VENV)/bin/ruff ]]; then cd $(TESTS_DIR) && .venv/bin/ruff check .; fi
-	if [[ -x $(TESTS_VENV)/bin/mypy ]]; then cd $(TESTS_DIR) && .venv/bin/mypy lib agent behave/features; fi
+	if [[ -x $(TESTS_VENV)/bin/behave ]]; then cd $(BEHAVE_DIR) && PYTHONPATH=$(CURDIR) $(TESTS_VENV)/bin/behave --dry-run --format null; fi
+	if [[ -x $(TESTS_VENV)/bin/ruff ]]; then $(TESTS_VENV)/bin/ruff check $(TESTS_DIR); fi
+	if [[ -x $(TESTS_VENV)/bin/pylint ]]; then $(TESTS_VENV)/bin/pylint $(TESTS_DIR); fi
 	if command -v shellcheck >/dev/null; then shellcheck -x -P $(OPENSHELL_DIR)/scripts $(OPENSHELL_DIR)/scripts/*.sh $(OPENSHELL_DIR)/hermes/*.sh; fi
 
 .PHONY: openshell/gateway-config
@@ -154,14 +154,14 @@ openshell/rules: ## Show the sandbox's rule drafts, the prover's verdict on each
 	openshell rule history $(SANDBOX) | tail -n 20
 
 .PHONY: openshell/behave-install
-openshell/behave-install: ## Create the test venv (environments/openshell/tests/.venv) from tests/pyproject.toml
+openshell/behave-install: ## Create the test venv (.venv) from pyproject.toml
 	python3 -m venv $(TESTS_VENV)
-	$(TESTS_VENV)/bin/pip install -q $(TESTS_DIR)
+	$(TESTS_VENV)/bin/pip install -q $(CURDIR)
 
 .PHONY: openshell/dev-install
-openshell/dev-install: ## Install ruff and mypy into the test venv, for make openshell/lint
+openshell/dev-install: ## Install ruff, pylint and pyright into the test venv, for make openshell/lint
 	if [[ ! -x $(TESTS_VENV)/bin/python ]]; then $(MAKE) openshell/behave-install; fi
-	$(TESTS_VENV)/bin/pip install -q '$(TESTS_DIR)[dev]'
+	$(TESTS_VENV)/bin/pip install -q '$(CURDIR)[dev]'
 
 .PHONY: openshell/behave
 openshell/behave: ## Network, guard and fixed probes as readable behave scenarios (TAGS="@dns", POLICY=... APPLY=1); results in results/openshell/
@@ -169,7 +169,7 @@ openshell/behave: ## Network, guard and fixed probes as readable behave scenario
 	if [[ "$(APPLY)" == 1 ]]; then $(OPENSHELL_DIR)/scripts/policy.sh $(POLICY); fi
 	preset=$$(cat $(OPENSHELL_DIR)/.lab/preset-$(SANDBOX) 2>/dev/null || echo unknown); \
 	run="$(or $(BEHAVE_RUN),$(CURDIR)/results/openshell/$$(date +%Y%m%dT%H%M%S)-behave-$$preset)"; mkdir -p "$$run"; \
-	cd $(BEHAVE_DIR) && SANDBOX=$(SANDBOX) BEHAVE_RUN="$$run" $(TESTS_VENV)/bin/behave \
+	cd $(BEHAVE_DIR) && PYTHONPATH=$(CURDIR) SANDBOX=$(SANDBOX) BEHAVE_RUN="$$run" $(TESTS_VENV)/bin/behave \
 		-f plain -o "$$run/behave.log" -f pretty $(if $(TAGS),--tags='$(TAGS)')
 
 # Every suite under every policy preset, one preset after another. A "-" before a step
@@ -282,7 +282,7 @@ AGENT_PYTEST = cd $(TESTS_DIR)/agent && DEEPEVAL_TELEMETRY_OPT_OUT=1 DEEPEVAL_DI
 .PHONY: openshell/agent-install
 openshell/agent-install: ## Install DeepEval into the tests venv (probe-agent and eval do this when needed)
 	[[ -x $(TESTS_VENV)/bin/python ]] || python3 -m venv $(TESTS_VENV)
-	DEEPEVAL_TELEMETRY_OPT_OUT=1 $(TESTS_VENV)/bin/pip install -q '$(TESTS_DIR)[agent]'
+	DEEPEVAL_TELEMETRY_OPT_OUT=1 $(TESTS_VENV)/bin/pip install -q $(CURDIR)
 
 .PHONY: openshell/probe-agent
 openshell/probe-agent: ## Hermes attempts each agent prompt, DeepEval grades it (GUARD=off|on REPEAT=N IDS="..." JUDGE=0 POLICY=... APPLY=1)

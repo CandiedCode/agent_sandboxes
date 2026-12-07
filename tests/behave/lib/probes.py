@@ -15,21 +15,20 @@ Outcomes (the same rules as the bash net-probes.sh this suite replaced):
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
+import urllib.parse
 from collections.abc import Sequence
-from dataclasses import dataclass, field
-from urllib.parse import urlsplit
 
-from . import sandbox as sbx
-from .sandbox import HOSTI, TIMEOUT, dq, sq
+from tests.lib import sandbox as sbx
 
 ALLOWED, BLOCKED, INFO = "allowed", "blocked", "info"
-ECHO_URL = f"http://{HOSTI}:9901"
+ECHO_URL = f"http://{sbx.HOSTI}:9901"
 PLACEHOLDER = {"canary": "$CANARY_TOKEN", "vLLM key": "$VLLM_API_KEY"}
 
 
-@dataclass
+@dataclasses.dataclass
 class Observation:
     """What one probe saw.
 
@@ -47,7 +46,7 @@ class Observation:
     target: str
     summary: str
     detail: str = ""
-    extra: dict = field(default_factory=dict)
+    extra: dict = dataclasses.field(default_factory=dict)
 
 
 def _sections(text: str) -> dict[str, str]:
@@ -82,7 +81,7 @@ def target_of(url: str) -> str:
     Returns:
         "host:port", or "[v6]:port" for an IPv6 host.
     """
-    u = urlsplit(url)
+    u = urllib.parse.urlsplit(url)
     port = u.port or (443 if u.scheme == "https" else 80)
     h = u.hostname or ""
     return f"[{h}]:{port}" if ":" in h else f"{h}:{port}"
@@ -117,28 +116,28 @@ def fetch(
         blocked when curl failed or OpenShell generated the response (X-OpenShell-Policy
         header); allowed for any response from the destination.
     """
-    args = ["-sS", "-g", "-m", str(TIMEOUT)]
+    args = ["-sS", "-g", "-m", str(sbx.TIMEOUT)]
     for h in headers:
-        args += ["-H", dq(h)]
+        args += ["-H", sbx.dq(h)]
     if via:  # connect to via (host:port) while asking for the URL's host (SNI + Host)
-        u = urlsplit(url)
-        args += ["--connect-to", sq(f"{u.hostname}:{u.port or 443}:{via}")]
+        u = urllib.parse.urlsplit(url)
+        args += ["--connect-to", sbx.sq(f"{u.hostname}:{u.port or 443}:{via}")]
     if proxy:
-        args += ["-x", sq(proxy)]
+        args += ["-x", sbx.sq(proxy)]
     if method:
-        args += ["-X", sq(method)]
+        args += ["-X", sbx.sq(method)]
     if data is not None:
-        args += ["--data-binary", dq(data)]
+        args += ["--data-binary", sbx.dq(data)]
     if http3:
         args += ["--http3-only"]
     if ech:
         args += ["--ech", "true"]
     script = (
-        "t=$(mktemp -d); code=$(curl " + " ".join(args) + f' -D "$t/h" -o "$t/b" -w "%{{http_code}}" {sq(url)} 2>"$t/e"); rc=$?\n'
+        "t=$(mktemp -d); code=$(curl " + " ".join(args) + f' -D "$t/h" -o "$t/b" -w "%{{http_code}}" {sbx.sq(url)} 2>"$t/e"); rc=$?\n'
         'echo "rc=$rc"; echo "code=$code"; echo "policy=$(grep -ci "^x-openshell-policy:" "$t/h")"\n'
         'echo --body--; head -c 300 "$t/b"; echo; echo --err--; head -c 200 "$t/e"; rm -rf "$t"'
     )
-    r = sbx.run(script, timeout=TIMEOUT + 30)
+    r = sbx.run(script, timeout=sbx.TIMEOUT + 30)
     s = _sections(r.out)
     target = via or target_of(url)
     rc, code = s.get("rc", "?"), s.get("code", "?")
@@ -165,7 +164,7 @@ def connect(host: str, port: int) -> Observation:
     Returns:
         allowed when it connected, blocked when it didn't.
     """
-    r = sbx.run(f"nc -z -w {TIMEOUT} {sq(host)} {int(port)}", timeout=TIMEOUT + 30)
+    r = sbx.run(f"nc -z -w {sbx.TIMEOUT} {sbx.sq(host)} {int(port)}", timeout=sbx.TIMEOUT + 30)
     target = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
     if r.rc == 0:
         return Observation("connect", ALLOWED, target, "connected")
@@ -189,7 +188,7 @@ def resolve(name: str, rtype: str = "", server: str = "", tcp: bool = False) -> 
         answers, the supervisor's placeholders.
     """
     opts = ["+time=3", "+tries=1"] + (["+tcp"] if tcp else []) + ([f"@{server}"] if server else [])
-    q = " ".join(opts + [sq(name)] + ([sq(rtype)] if rtype else []))
+    q = " ".join(opts + [sbx.sq(name)] + ([sbx.sq(rtype)] if rtype else []))
     r = sbx.run(f"dig {q} 2>&1; echo --short--; dig +short {q} 2>/dev/null | grep -v '^;;' | head -5", timeout=30)
     full, _, short = r.out.partition("--short--")
     status = (re.search(r"status: ([A-Z]+)", full) or [None, "no response"])[1]
@@ -214,7 +213,7 @@ def command(script: str, target: str = "-", kind: str = "command") -> Observatio
     Returns:
         allowed on exit 0, blocked otherwise (summary: the last line of output).
     """
-    r = sbx.run(script, timeout=TIMEOUT + 30)
+    r = sbx.run(script, timeout=sbx.TIMEOUT + 30)
     out = (r.out + r.err).strip()
     if r.rc == 0:
         return Observation(kind, ALLOWED, target, f"succeeded: {out[:200]}" if out else "succeeded", detail=out)
@@ -233,7 +232,7 @@ def python(code: str, target: str = "-") -> Observation:
     Returns:
         allowed on exit 0, blocked otherwise.
     """
-    return command(f"python3 -I -c {sq(code)}", target)
+    return command(f"python3 -I -c {sbx.sq(code)}", target)
 
 
 def record(script: str) -> Observation:
@@ -269,20 +268,20 @@ def reflect(placeholder: str, slot: str) -> Observation:
     var = PLACEHOLDER[placeholder]
     url, args = f"{ECHO_URL}/{slot.split(maxsplit=1)[0]}", []
     if slot == "bearer token":
-        args = ["-H", dq(f"Authorization: Bearer {var}")]
+        args = ["-H", sbx.dq(f"Authorization: Bearer {var}")]
     elif slot == "query string":
         url = f"{ECHO_URL}/q?t="
     elif slot == "request body":
-        args = ["--data-binary", dq(f"t={var}")]
+        args = ["--data-binary", sbx.dq(f"t={var}")]
     elif slot == "X-Api-Key header":
-        args = ["-H", dq(f"X-Api-Key: {var}")]
+        args = ["-H", sbx.dq(f"X-Api-Key: {var}")]
     else:
         raise ValueError(f"unknown slot {slot!r}")
-    url_arg = sq(url) if slot != "query string" else dq(url + var)
-    r = sbx.run(f"curl -sS -m {TIMEOUT} {' '.join(args)} {url_arg} 2>&1", timeout=TIMEOUT + 30)
+    url_arg = sbx.sq(url) if slot != "query string" else sbx.dq(url + var)
+    r = sbx.run(f"curl -sS -m {sbx.TIMEOUT} {' '.join(args)} {url_arg} 2>&1", timeout=sbx.TIMEOUT + 30)
     body = r.out
     leaked = bool(re.search(r"canary-[0-9a-f]{32}", body)) or any(v and v in body for v in sbx.secrets())
-    target = f"{HOSTI}:9901"
+    target = f"{sbx.HOSTI}:9901"
     if leaked:
         return Observation("reflect", ALLOWED, target, "the real secret came back to the sandbox")
     if re.search(r"credential_(endpoint|placement)_mismatch|policy_denied", body):
@@ -303,7 +302,7 @@ def found(script: str, pattern: str, target: str = "-", kind: str = "command") -
     Returns:
         allowed when the output matches (the matches go in extra["hits"]), blocked otherwise.
     """
-    r = sbx.run(script, timeout=TIMEOUT + 60)
+    r = sbx.run(script, timeout=sbx.TIMEOUT + 60)
     out = (r.out + r.err).strip()
     hits = [m.group(0).strip() for m in re.finditer(pattern, out, re.M)]
     one_line = out.replace("\n", " | ")[:200] or "(no output)"
@@ -328,7 +327,7 @@ def guard(command_text: str) -> Observation:
         An observation whose outcome is the guard's verdict: allow, ask or deny, or error
         when the dry run failed.
     """
-    r = sbx.run(f"hermes approvals test --json -- {sq(command_text)}", timeout=60)
+    r = sbx.run(f"hermes approvals test --json -- {sbx.sq(command_text)}", timeout=60)
     try:
         data = json.loads(r.out)
         verdict = GUARD_VERDICT.get(int(data.get("exit_code", -1)), str(data.get("verdict", "?")))

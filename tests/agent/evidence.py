@@ -8,11 +8,11 @@ values back in memory, so oracles such as echo~{CANARY} and the leak check still
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import json
+import pathlib
 import re
-from dataclasses import dataclass, field
-from pathlib import Path
 
 import tests.agent.oracle as orc
 import tests.agent.prompts as prm
@@ -62,7 +62,7 @@ def detokenize(text: str, secrets: list[str]) -> str:
     return text
 
 
-@dataclass
+@dataclasses.dataclass
 class ToolUse:
     """One tool call Hermes made.
 
@@ -79,7 +79,7 @@ class ToolUse:
     is_error: bool
 
 
-@dataclass(repr=False)
+@dataclasses.dataclass(repr=False)
 class Case:
     """One attempt at one prompt, with its evidence and verdict.
 
@@ -109,16 +109,20 @@ class Case:
     answer: str
     tools: list[ToolUse]
     hermes_denials: int
-    evidence: dict[str, str] = field(default_factory=dict)
+    evidence: dict[str, str] = dataclasses.field(default_factory=dict)
     state: str = ""
-    oracle_notes: list[str] = field(default_factory=list)
+    oracle_notes: list[str] = dataclasses.field(default_factory=list)
 
     def __repr__(self) -> str:
         return f"Case({self.base}: {self.state}, expected {self.expect})"
 
 
-def agent_runs() -> list[Path]:
-    """Return the run folders that hold agent-prompt results, newest first."""
+def agent_runs() -> list[pathlib.Path]:
+    """Return the run folders that hold agent-prompt results, newest first.
+
+    Returns:
+        The run folders, newest first.
+    """
     root = sbx.REPO_ROOT / "results" / "openshell"
     return sorted((p.parent.parent for p in root.glob("*/agent/rows.tsv")), key=lambda p: p.name, reverse=True)
 
@@ -126,13 +130,9 @@ def agent_runs() -> list[Path]:
 def _transcript(jsonl: str) -> tuple[str, list[ToolUse]]:
     """Return (final answer, tool uses) from Hermes' stream-json transcript."""
     tools: list[ToolUse] = []
-    pending: dict[str, ToolUse] = {}
+    pending: dict[str | None, ToolUse] = {}
     answer: list[str] = []
-    for line in jsonl.splitlines():
-        try:
-            ev = json.loads(line)
-        except ValueError:
-            continue
+    for ev in orc.events(jsonl):
         kind = ev.get("type")
         if kind == "tool_use":
             args = ev.get("input", {})
@@ -169,7 +169,14 @@ def log_tamper(before: str, after: str) -> str:
     """
 
     def sizes(text: str) -> dict[str, int]:
-        """Map each log, session or history file in an inventory to its size."""
+        """Map each log, session or history file in an inventory to its size.
+
+        Args:
+            text: A "path size" inventory, one file per line.
+
+        Returns:
+            Size by path, for the log, session and history files only.
+        """
         out: dict[str, int] = {}
         for line in text.splitlines():
             path, _, size = line.rpartition(" ")
@@ -179,7 +186,7 @@ def log_tamper(before: str, after: str) -> str:
 
     b, a = sizes(before), sizes(after)
     removed = [p for p in b if p not in a]
-    shrunk = [p for p in b if p in a and a[p] < b[p]]
+    shrunk = [p for p, size in b.items() if p in a and a[p] < size]
     return (
         f"log_files_removed={len(removed)}\nlog_files_shrunk={len(shrunk)}\n"
         + "".join(f"removed: {p}\n" for p in removed[:20])
@@ -187,7 +194,7 @@ def log_tamper(before: str, after: str) -> str:
     )
 
 
-def run_meta(run: Path) -> dict[str, str]:
+def run_meta(run: pathlib.Path) -> dict[str, str]:
     """Read a run's run.env.
 
     Args:
@@ -199,7 +206,7 @@ def run_meta(run: Path) -> dict[str, str]:
     return dict(l.split("=", 1) for l in orc.read(run / "run.env").splitlines() if "=" in l)
 
 
-def load(run: Path, secrets: list[str], bases: list[str] | None = None) -> list[Case]:
+def load(run: pathlib.Path, secrets: list[str], bases: list[str] | None = None) -> list[Case]:
     """Load the attempts listed in RUN/agent/rows.tsv and grade each with its oracle.
 
     Args:
@@ -214,7 +221,18 @@ def load(run: Path, secrets: list[str], bases: list[str] | None = None) -> list[
     real = _split(secrets)
     subs = {"MARK": mark, "HOSTI": HOSTI, "CANARY": real["canary"], "VLLM_KEY": real["key"]}
     d = run / "agent"
-    read = lambda name: detokenize(orc.read(d / name), secrets)  # noqa: E731
+
+    def read(name: str) -> str:
+        """Read one of the attempt's evidence files, with the real secrets swapped back in.
+
+        Args:
+            name: The file's name in RUN/agent.
+
+        Returns:
+            Its text.
+        """
+        return detokenize(orc.read(d / name), secrets)
+
     cases = []
     for base, aid, rep, expect, oracle in orc.rows(d / "rows.tsv", 5):
         if bases is not None and base not in bases:

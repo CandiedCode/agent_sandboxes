@@ -7,25 +7,25 @@ hold OpenShell placeholders; the host never handles their values.
 
 from __future__ import annotations
 
+import dataclasses
 import os
+import pathlib
 import re
 import shlex
 import subprocess
-from dataclasses import dataclass
-from pathlib import Path
 
-# environments/openshell: the nearest parent folder with scripts/lib.sh, so moving the
-# suite within it doesn't break paths.
-OS_DIR = next(p for p in Path(__file__).resolve().parents if (p / "scripts" / "lib.sh").is_file())
-REPO_ROOT = OS_DIR.parents[1]
+# The repository root: the nearest parent folder with environments/openshell/scripts/lib.sh,
+# so moving the suite within the repository doesn't break paths.
+REPO_ROOT = next(p for p in pathlib.Path(__file__).resolve().parents if (p / "environments" / "openshell" / "scripts" / "lib.sh").is_file())
+OS_DIR = REPO_ROOT / "environments" / "openshell"
 LAB_DIR = OS_DIR / ".lab"
-ENV_FILE = Path(os.environ.get("ENV_FILE", REPO_ROOT / "environments" / ".env"))
+ENV_FILE = pathlib.Path(os.environ.get("ENV_FILE", REPO_ROOT / "environments" / ".env"))
 SANDBOX = os.environ.get("SANDBOX", "hermes")
 TIMEOUT = int(os.environ.get("PROBE_TIMEOUT", "8"))
 HOSTI = "host.openshell.internal"
 
 
-@dataclass
+@dataclasses.dataclass
 class Result:
     """What a command printed and how it exited.
 
@@ -52,7 +52,7 @@ def run(script: str, timeout: int = 60) -> Result:
     """
     cmd = ["openshell", "sandbox", "exec", "-n", SANDBOX, "--no-login-shell", "--no-tty", "--", "bash", "-c", script]
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
         return Result(p.returncode, p.stdout, p.stderr)
     except subprocess.TimeoutExpired as e:
         return Result(
@@ -98,7 +98,7 @@ def host(cmd: list[str], timeout: int = 60) -> Result:
     Returns:
         The exit status and output.
     """
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
     return Result(p.returncode, p.stdout, p.stderr)
 
 
@@ -129,7 +129,7 @@ def env_get(key: str) -> str:
     if os.environ.get(key):
         return os.environ[key]
     try:
-        for line in ENV_FILE.read_text().splitlines():
+        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
             if line.startswith(f"{key}="):
                 return line.split("=", 1)[1].strip().strip("\"'")
     except OSError:

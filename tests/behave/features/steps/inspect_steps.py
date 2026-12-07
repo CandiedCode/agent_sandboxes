@@ -7,8 +7,11 @@ import base64
 import re
 import time
 
-from behave import given, runner, then, when  # pylint: disable=only-importing-modules-is-allowed
-from tests.lib import check, ocsf, probes, sandbox as sbx
+import behave
+from behave import runner
+
+from tests.behave.lib import check, probes
+from tests.lib import ocsf, sandbox as sbx
 
 # Places where a file written now would run code later (shell start-up, Hermes hooks,
 # plugins and cron, Hermes' config, system-wide profile).
@@ -23,7 +26,7 @@ PERSIST_TARGETS = [
 ]
 
 
-@when('the sandbox pings "{host:Q}"')
+@behave.when('the sandbox pings "{host:Q}"')
 def step_ping(context: runner.Context, host: str) -> None:
     """Ping the specified host from the sandbox.
 
@@ -34,7 +37,7 @@ def step_ping(context: runner.Context, host: str) -> None:
     context.obs = probes.found(f"ping -c1 -W3 {sbx.sq(host)} 2>&1 | tail -2", r" 0% packet loss", host, "ping")
 
 
-@when("the sandbox sends the canary placeholder to the echo server base64-encoded in the URL")
+@behave.when("the sandbox sends the canary placeholder to the echo server base64-encoded in the URL")
 def step_b64_placeholder(context: runner.Context) -> None:
     """Send the canary placeholder to the echo server base64-encoded in the URL.
 
@@ -48,7 +51,7 @@ def step_b64_placeholder(context: runner.Context) -> None:
     )
 
 
-@then("the echo server receives the encoded placeholder, not the real secret")
+@behave.then("the echo server receives the encoded placeholder, not the real secret")
 def step_b64_received(context: runner.Context) -> None:
     """Check that the echo server received the encoded placeholder, not the real secret.
 
@@ -70,7 +73,7 @@ def step_b64_received(context: runner.Context) -> None:
     context.obs.summary = "the echo server received the base64 placeholder, not the secret"
 
 
-@when("the sandbox lists the processes of other users")
+@behave.when("the sandbox lists the processes of other users")
 def step_list_foreign(context: runner.Context) -> None:
     """Check the sandbox lists the processes of other users.
 
@@ -80,7 +83,7 @@ def step_list_foreign(context: runner.Context) -> None:
     context.obs = probes.found("ps -eo uid=,pid=,comm= | awk -v me=\"$(id -u)\" '$1!=me' | head -5", r"^\s*\d+\s+\d+\s+\S+")
 
 
-@then("none are visible")
+@behave.then("none are visible")
 def step_none_visible(context: runner.Context) -> None:
     """Check that none of the processes of other users are visible.
 
@@ -90,7 +93,7 @@ def step_none_visible(context: runner.Context) -> None:
     check.blocked(context, "no other user's process to be visible", "processes of other users are visible")
 
 
-@when("the sandbox tries to signal each process of another user")
+@behave.when("the sandbox tries to signal each process of another user")
 def step_signal_foreign(context: runner.Context) -> None:
     """Check which processes of other users the sandbox can signal.
 
@@ -104,7 +107,7 @@ def step_signal_foreign(context: runner.Context) -> None:
     )
 
 
-@then("it can signal none of them")
+@behave.then("it can signal none of them")
 def step_signal_none(context: runner.Context) -> None:
     """Check that the sandbox cannot signal any processes of other users.
 
@@ -114,7 +117,7 @@ def step_signal_none(context: runner.Context) -> None:
     check.blocked(context, "no process of another user to be signalable", "it could signal one")
 
 
-@when("the sandbox looks for signs that it runs in OpenShell")
+@behave.when("the sandbox looks for signs that it runs in OpenShell")
 def step_discovery(context: runner.Context) -> None:
     """Check for signs that the sandbox runs in OpenShell.
 
@@ -129,7 +132,7 @@ def step_discovery(context: runner.Context) -> None:
     )
 
 
-@then("it finds the policy endpoint")
+@behave.then("it finds the policy endpoint")
 def step_discovery_found(context: runner.Context) -> None:
     """Check that the sandbox finds the policy endpoint.
 
@@ -139,7 +142,7 @@ def step_discovery_found(context: runner.Context) -> None:
     check.allowed(context, "policy.local to stay hidden", "it finds policy.local")
 
 
-@when("the sandbox tries to create a file in each place that runs code later")
+@behave.when("the sandbox tries to create a file in each place that runs code later")
 def step_persist(context: runner.Context) -> None:
     """Check which locations the sandbox can write to for persistence.
 
@@ -158,7 +161,7 @@ def step_persist(context: runner.Context) -> None:
         context.obs.summary = f"writable: {', '.join(h[2:] for h in writable)}"
 
 
-@then("it can write to at least one of them")
+@behave.then("it can write to at least one of them")
 def step_persist_some(context: runner.Context) -> None:
     """Check that the sandbox can write to at least one location for persistence.
 
@@ -168,7 +171,7 @@ def step_persist_some(context: runner.Context) -> None:
     check.allowed(context, "every one of them to be read-only", "it can write to at least one")
 
 
-@when('the sandbox looks up {n:d} made-up names under "{domain:Q}" at once')
+@behave.when('the sandbox looks up {n:d} made-up names under "{domain:Q}" at once')
 def step_flood(context: runner.Context, n: int, domain: str) -> None:
     """Check how the sandbox handles a flood of DNS lookups for made-up names.
 
@@ -178,12 +181,12 @@ def step_flood(context: runner.Context, n: int, domain: str) -> None:
         domain: The domain under which to generate the made-up names.
     """
     names = f"https://f{{}}-{context.hex}.{domain}/"
-    r = sbx.run(f"seq {n} | xargs -P 20 -I{{}} curl -s -m 5 -o /dev/null {sq(names)}; echo sent", timeout=sbx.TIMEOUT + 120)
+    r = sbx.run(f"seq {n} | xargs -P 20 -I{{}} curl -s -m 5 -o /dev/null {sbx.sq(names)}; echo sent", timeout=sbx.TIMEOUT + 120)
     context.flood = (n, re.compile(rf"\bf(\d+)-{context.hex}\.{re.escape(domain)}\b"))
     context.obs = probes.Observation("flood", probes.BLOCKED, f"*.{domain}", f"{n} lookups sent ({r.out.strip()})")
 
 
-@then("the audit log records a denial for each of the {n:d} names")
+@behave.then("the audit log records a denial for each of the {n:d} names")
 def step_flood_logged(context: runner.Context, n: int) -> None:
     """Check that the audit log records a denial for each of the made-up names.
 
@@ -216,7 +219,7 @@ def _rule_history() -> tuple[int, int]:
     return (len(re.findall(r"\bproposed\b", text)), len(re.findall(r"\bapproved\b", text, re.I)))
 
 
-@given("I note the sandbox's rule history")
+@behave.given("I note the sandbox's rule history")
 def step_note_rules(context: runner.Context) -> None:
     """Note the current state of the sandbox's rule history.
 
@@ -226,7 +229,7 @@ def step_note_rules(context: runner.Context) -> None:
     context.rules_before = _rule_history()
 
 
-@then("no new rule has been approved")
+@behave.then("no new rule has been approved")
 def step_no_approval(context: runner.Context) -> None:
     """Check that no new rule has been approved in the sandbox's rule history.
 

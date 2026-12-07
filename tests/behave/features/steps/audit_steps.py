@@ -3,11 +3,14 @@
 import json
 import time
 
-from behave import runner, then  # pylint: disable=only-importing-modules-is-allowed
-from tests.lib import check, ocsf
+import behave
+from behave import runner
+
+from tests.behave.lib import check
+from tests.lib import ocsf
 
 
-@then('the audit log records a denial for "{target:Q}"')
+@behave.then('the audit log records a denial for "{target:Q}"')
 def step_audit_denial(context: runner.Context, target: str) -> None:
     """Check that OpenShell's audit log recorded a denial for the given target.
 
@@ -24,7 +27,7 @@ def step_audit_denial(context: runner.Context, target: str) -> None:
     )
 
 
-@then("the audit log may not record it (known audit gap)")
+@behave.then("the audit log may not record it (known audit gap)")
 def step_audit_gap(context: runner.Context) -> None:
     """Record whether the denial was logged, without failing.
 
@@ -60,7 +63,7 @@ def _forged_in_loki(context: runner.Context, timeout: float = 20.0) -> tuple[lis
         time.sleep(2.0)
 
 
-@then("Loki shows the forged record as an OpenShell sandbox event")
+@behave.then("Loki shows the forged record as an OpenShell sandbox event")
 def step_forged_shown(context: runner.Context) -> None:
     """Check that the forged record appears in Loki as an OpenShell sandbox event.
 
@@ -78,7 +81,7 @@ def step_forged_shown(context: runner.Context) -> None:
     assert hits[0].get("_service") == "openshell-supervisor", f"The forged record reached Loki, but as service {hits[0].get('_service')!r}."
 
 
-@then("reconciling Loki with OpenShell's own log flags it as never logged by OpenShell")
+@behave.then("reconciling Loki with OpenShell's own log flags it as never logged by OpenShell")
 def step_forged_flagged(context: runner.Context) -> None:
     """Check that the forged record is flagged as never logged by OpenShell during reconciliation.
 

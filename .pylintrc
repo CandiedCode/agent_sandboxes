@@ -22,6 +22,7 @@ max-line-length = 140
 allow-reexport-from-package = true
 
 [MAIN]
+source-roots = .
 allowed-redefined-builtins =
     input
 fail-on =

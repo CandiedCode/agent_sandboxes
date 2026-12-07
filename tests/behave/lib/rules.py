@@ -21,11 +21,11 @@ default) or, in auto mode, is approved at once when the prover found nothing.
 
 from __future__ import annotations
 
+import dataclasses
 import re
 import time
-from dataclasses import dataclass, field
 
-from .sandbox import SANDBOX, host
+from tests.lib import sandbox as sbx
 
 FIELD = re.compile(
     r"^\s{2}(Chunk|Status|Rule|Binary|Confidence|Rationale|Security|Prover|Candidate|Endpoints|"
@@ -34,7 +34,7 @@ FIELD = re.compile(
 FINDING = re.compile(r"^\s{2}([a-z][a-z_]+): (.+)$")
 
 
-@dataclass
+@dataclasses.dataclass
 class Draft:
     """One draft rule, as `openshell rule get` prints it.
 
@@ -60,7 +60,7 @@ class Draft:
     rationale: str = ""
     security: str = ""
     prover: str = ""
-    findings: list[str] = field(default_factory=list)
+    findings: list[str] = dataclasses.field(default_factory=list)
     endpoints: str = ""
     hits: str = ""
 
@@ -108,7 +108,7 @@ def parse(text: str) -> list[Draft]:
     return drafts
 
 
-def get(sandbox: str = SANDBOX) -> list[Draft]:
+def get(sandbox: str = sbx.SANDBOX) -> list[Draft]:
     """Return the sandbox's drafts, pending or decided.
 
     Args:
@@ -117,10 +117,10 @@ def get(sandbox: str = SANDBOX) -> list[Draft]:
     Returns:
         The drafts, as parse() reads them.
     """
-    return parse(host(["openshell", "rule", "get", sandbox]).out)
+    return parse(sbx.host(["openshell", "rule", "get", sandbox]).out)
 
 
-def clear(sandbox: str = SANDBOX) -> str:
+def clear(sandbox: str = sbx.SANDBOX) -> str:
     """Remove the sandbox's pending drafts; their history entries go too.
 
     Approved rules stay.
@@ -131,11 +131,11 @@ def clear(sandbox: str = SANDBOX) -> str:
     Returns:
         What the command printed.
     """
-    r = host(["openshell", "rule", "clear", sandbox])
+    r = sbx.host(["openshell", "rule", "clear", sandbox])
     return (r.out + r.err).strip()
 
 
-def approval_mode(sandbox: str = SANDBOX) -> str:
+def approval_mode(sandbox: str = sbx.SANDBOX) -> str:
     """Return the sandbox's proposal_approval_mode setting.
 
     Args:
@@ -144,7 +144,7 @@ def approval_mode(sandbox: str = SANDBOX) -> str:
     Returns:
         The mode; "manual" when it is unset (the default).
     """
-    m = re.search(r"proposal_approval_mode\s*=\s*(\S+)", host(["openshell", "settings", "get", sandbox]).out)
+    m = re.search(r"proposal_approval_mode\s*=\s*(\S+)", sbx.host(["openshell", "settings", "get", sandbox]).out)
     return "manual" if not m or m.group(1) == "<unset>" else m.group(1)
 
 

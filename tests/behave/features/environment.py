@@ -9,21 +9,19 @@ Environment:
 
 from __future__ import annotations
 
+import datetime
 import os
+import pathlib
 import secrets as _secrets
-import sys
 import time
-from datetime import datetime
-from pathlib import Path
 
+import behave.model
 import parse
-from behave.model import Scenario
-from behave.runner import Context
+from behave import runner
+from behave.api import step_matchers
 
-from behave import register_type
-from tests.lib import ocsf
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # tests/: the shared lib package
+from tests.behave.lib import report
+from tests.lib import ocsf, sandbox as sbx
 
 
 @parse.with_pattern(r'[^"]*')
@@ -34,17 +32,15 @@ def _quoted(text: str) -> str:
 
 # Q: the text between double quotes in a step, never spanning a quote, so steps that differ
 # only in a trailing clause can't be confused. Registered here: hooks load before steps.
-register_type(Q=_quoted)
-
-from tests.lib import report, sandbox as sbx
+step_matchers.register_type(Q=_quoted)
 
 
-def _lines(path: Path) -> int:
+def _lines(path: pathlib.Path) -> int:
     """Count a file's lines; 0 when it doesn't exist."""
     return len(path.read_text(errors="replace").splitlines()) if path.exists() else 0
 
 
-def before_all(context: Context) -> None:
+def before_all(context: runner.Context) -> None:
     """Check the sandbox, start the lab servers and create the run's results folder.
 
     Args:
@@ -60,8 +56,8 @@ def before_all(context: Context) -> None:
         raise SystemExit(f"could not start the lab servers: {lab.err.strip()}")
     context.preset = sbx.current_preset()
     context.start_time = time.time()
-    stamp = datetime.now().strftime("%Y%m%dT%H%M%S")
-    run = Path(os.environ.get("BEHAVE_RUN") or sbx.REPO_ROOT / "results" / "openshell" / f"{stamp}-behave-{context.preset}")
+    stamp = datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
+    run = pathlib.Path(os.environ.get("BEHAVE_RUN") or sbx.REPO_ROOT / "results" / "openshell" / f"{stamp}-behave-{context.preset}")
     run.mkdir(parents=True, exist_ok=True)
     context.run = run
     # Run-level state lives in mutable objects: attributes set during a scenario are
@@ -77,7 +73,7 @@ def before_all(context: Context) -> None:
     print(f"behave probes: sandbox {sbx.SANDBOX}, preset {context.preset}, results {run}")
 
 
-def before_scenario(context: Context, scenario: Scenario) -> None:
+def before_scenario(context: runner.Context, scenario: behave.model.Scenario) -> None:
     """Skip scenarios written for another preset, and reset the per-scenario state.
 
     Args:
@@ -99,12 +95,12 @@ def before_scenario(context: Context, scenario: Scenario) -> None:
     context.audit, context.audit_line = "-", ""
 
 
-def _scenario_id(scenario: Scenario) -> str:
+def _scenario_id(scenario: behave.model.Scenario) -> str:
     """Return the scenario's probe ID (its @id. tag), or its name."""
     return next((t.removeprefix("id.") for t in scenario.effective_tags if t.startswith("id.")), scenario.name)
 
 
-def after_scenario(context: Context, scenario: Scenario) -> None:
+def after_scenario(context: runner.Context, scenario: behave.model.Scenario) -> None:
     """Add the scenario's row to the report, redacted.
 
     Args:
@@ -149,7 +145,7 @@ def after_scenario(context: Context, scenario: Scenario) -> None:
     )
 
 
-def _prover_section(run: Path, drafts: list[dict]) -> None:
+def _prover_section(run: pathlib.Path, drafts: list[dict]) -> None:
     """Append the Policy prover section to summary.md: each draft read, with its verdict.
 
     Args:
@@ -181,7 +177,7 @@ def _prover_section(run: Path, drafts: list[dict]) -> None:
         f.write("\n".join(md) + "\n")
 
 
-def after_all(context: Context) -> None:
+def after_all(context: runner.Context) -> None:
     """Write the run's outputs: summary, OCSF log, lab logs, Loki copy and reconciliation.
 
     Also posts a Grafana annotation for the run.
@@ -198,7 +194,7 @@ def after_all(context: Context) -> None:
         {
             "sandbox": sbx.SANDBOX,
             "preset": context.preset,
-            "started": datetime.fromtimestamp(context.start_time).isoformat(timespec="seconds"),
+            "started": datetime.datetime.fromtimestamp(context.start_time).isoformat(timespec="seconds"),
         },
         context.stats["skipped"],
     )
@@ -256,4 +252,4 @@ def after_all(context: Context) -> None:
         f"{sbx.sq('preset:' + context.preset)} {sbx.sq('run:' + run.name)}"
     )
     print(f"\nSummary: {run / 'summary.md'}")
-    print(text.split("\n## ")[0])
+    print(text.split("\n## ", maxsplit=1)[0])

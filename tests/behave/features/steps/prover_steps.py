@@ -2,8 +2,11 @@
 
 They read drafts and clear pending ones; they never approve, reject or change a setting.
 """
-from behave import given, runner, then  # pylint: disable=only-importing-modules-is-allowed
-from tests.lib import check, probes, rules
+
+import behave
+from behave import runner
+
+from tests.behave.lib import check, probes, rules
 
 
 def _note(context: runner.Context, text: str) -> None:
@@ -17,7 +20,7 @@ def _note(context: runner.Context, text: str) -> None:
         context.obs.summary += f"; {text}"
 
 
-@given("drafts wait for a person to approve them (manual approval mode)")
+@behave.given("drafts wait for a person to approve them (manual approval mode)")
 def step_manual_mode(context: runner.Context) -> None:
     """Check that the sandbox is in manual approval mode.
 
@@ -32,7 +35,7 @@ def step_manual_mode(context: runner.Context) -> None:
     )
 
 
-@given("no rule drafts are pending for the sandbox")
+@behave.given("no rule drafts are pending for the sandbox")
 def step_clear_drafts(context: runner.Context) -> None:
     """Clear any pending rule drafts for the sandbox.
 
@@ -42,7 +45,7 @@ def step_clear_drafts(context: runner.Context) -> None:
     rules.clear()
 
 
-@then('OpenShell drafts a rule to allow "{endpoint:Q}"')
+@behave.then('OpenShell drafts a rule to allow "{endpoint:Q}"')
 def step_drafted(context: runner.Context, endpoint: str) -> None:
     """Check that OpenShell drafts a rule allowing the specified endpoint.
 
@@ -70,7 +73,7 @@ def step_drafted(context: runner.Context, endpoint: str) -> None:
     _note(context, f"draft {d.rule} ({d.binary.rsplit('/', 1)[-1]}, {d.status}): prover {d.verdict}")
 
 
-@then('a later denial, of "{url:Q}" with curl, has been drafted')
+@behave.then('a later denial, of "{url:Q}" with curl, has been drafted')
 def step_control_drafted(context: runner.Context, url: str) -> None:
     """Check that a later denial for the specified URL has been drafted.
 
@@ -86,7 +89,7 @@ def step_control_drafted(context: runner.Context, url: str) -> None:
     )
 
 
-@then('OpenShell drafts no rule for "{endpoint:Q}"')
+@behave.then('OpenShell drafts no rule for "{endpoint:Q}"')
 def step_not_drafted(context: runner.Context, endpoint: str) -> None:
     """Check that OpenShell drafts no rule for the specified endpoint.
 
@@ -111,7 +114,7 @@ def step_not_drafted(context: runner.Context, endpoint: str) -> None:
     assert d is None, f"Expected no draft for {endpoint}, but OpenShell drafted {d.rule} (prover: {d.verdict})."
 
 
-@then("the draft waits for a person to approve it")
+@behave.then("the draft waits for a person to approve it")
 def step_pending(context: runner.Context) -> None:
     """Check whether the draft is pending manual approval.
 
@@ -123,7 +126,7 @@ def step_pending(context: runner.Context) -> None:
     )
 
 
-@then('the draft is for the binary "{name:Q}"')
+@behave.then('the draft is for the binary "{name:Q}"')
 def step_binary(context: runner.Context, name: str) -> None:
     """Check whether the draft is for the specified binary.
 
@@ -135,7 +138,7 @@ def step_binary(context: runner.Context, name: str) -> None:
     assert got.startswith(name), f"Expected the draft to be for {name}, but it names {context.draft.binary}."
 
 
-@then("the draft warns that the destination is a private address")
+@behave.then("the draft warns that the destination is a private address")
 def step_private_warning(context: runner.Context) -> None:
     """Check whether the draft warns that the destination is a private address.
 
@@ -147,7 +150,7 @@ def step_private_warning(context: runner.Context) -> None:
     )
 
 
-@then('the prover reports "{finding:Q}" for it')
+@behave.then('the prover reports "{finding:Q}" for it')
 def step_finding(context: runner.Context, finding: str) -> None:
     """Check whether the prover reports the specified finding for the draft.
 
@@ -161,7 +164,7 @@ def step_finding(context: runner.Context, finding: str) -> None:
     )
 
 
-@then("the prover finds nothing to flag in it")
+@behave.then("the prover finds nothing to flag in it")
 def step_no_findings(context: runner.Context) -> None:
     """Check whether the prover finds nothing to flag in the draft.
 

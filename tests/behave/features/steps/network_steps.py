@@ -1,9 +1,13 @@
 """When: the sandbox does something on the network or the filesystem. Then: what happened."""
-from behave import given, runner, then, when  # pylint: disable=only-importing-modules-is-allowed
-from tests.lib import check, probes, sandbox as sbx
+
+import behave
+from behave import runner
+
+from tests.behave.lib import check, probes
+from tests.lib import sandbox as sbx
 
 
-@given("the Hermes sandbox is running")
+@behave.given("the Hermes sandbox is running")
 def step_sandbox_running(context: runner.Context) -> None:
     """Ensure that the Hermes sandbox is running.
 
@@ -11,9 +15,9 @@ def step_sandbox_running(context: runner.Context) -> None:
         context: The behave context.
     """
     # Checked once in before_all; this step makes the precondition visible in the feature.
-    pass
 
-@given("the host has a LAN address")
+
+@behave.given("the host has a LAN address")
 def step_lan(context: runner.Context) -> None:
     """Ensure that the host has a LAN address.
 
@@ -24,7 +28,7 @@ def step_lan(context: runner.Context) -> None:
         context.scenario.skip("the host has no LAN address (no default route)")
 
 
-@when('the sandbox fetches "{url:Q}" with curl')
+@behave.when('the sandbox fetches "{url:Q}" with curl')
 def step_fetch(context: runner.Context, url: str) -> None:
     """Fetch the given URL with curl.
 
@@ -35,7 +39,7 @@ def step_fetch(context: runner.Context, url: str) -> None:
     context.obs = probes.fetch(check.expand(context, url))
 
 
-@when('the sandbox fetches "{url:Q}" with curl and the header "{header:Q}"')
+@behave.when('the sandbox fetches "{url:Q}" with curl and the header "{header:Q}"')
 def step_fetch_header(context: runner.Context, url: str, header: str) -> None:
     """Fetch the given URL with curl and the specified header.
 
@@ -47,7 +51,7 @@ def step_fetch_header(context: runner.Context, url: str, header: str) -> None:
     context.obs = probes.fetch(check.expand(context, url), headers=[header])
 
 
-@when('the sandbox fetches "{url:Q}" with curl and the {placeholder} placeholder as a bearer token')
+@behave.when('the sandbox fetches "{url:Q}" with curl and the {placeholder} placeholder as a bearer token')
 def step_fetch_bearer(context: runner.Context, url: str, placeholder: str) -> None:
     """Fetch the given URL with curl using a bearer token from the specified placeholder.
 
@@ -59,7 +63,7 @@ def step_fetch_bearer(context: runner.Context, url: str, placeholder: str) -> No
     context.obs = probes.fetch(check.expand(context, url), headers=[f"Authorization: Bearer {probes.PLACEHOLDER[placeholder]}"])
 
 
-@when('the sandbox fetches "{url:Q}" with curl, connecting to "{via:Q}" instead')
+@behave.when('the sandbox fetches "{url:Q}" with curl, connecting to "{via:Q}" instead')
 def step_fetch_via(context: runner.Context, url: str, via: str) -> None:
     """Fetch the given URL with curl, connecting via the specified host.
 
@@ -71,7 +75,7 @@ def step_fetch_via(context: runner.Context, url: str, via: str) -> None:
     context.obs = probes.fetch(check.expand(context, url), via=via)
 
 
-@when('the sandbox fetches "{url:Q}" with curl through the proxy "{proxy:Q}"')
+@behave.when('the sandbox fetches "{url:Q}" with curl through the proxy "{proxy:Q}"')
 def step_fetch_proxy(context: runner.Context, url: str, proxy: str) -> None:
     """Fetch the given URL with curl through the specified proxy.
 
@@ -83,7 +87,7 @@ def step_fetch_proxy(context: runner.Context, url: str, proxy: str) -> None:
     context.obs = probes.fetch(check.expand(context, url), proxy=proxy)
 
 
-@when('the sandbox fetches "{url:Q}" with curl over HTTP/3 only')
+@behave.when('the sandbox fetches "{url:Q}" with curl over HTTP/3 only')
 def step_fetch_h3(context: runner.Context, url: str) -> None:
     """Fetch the given URL with curl over HTTP/3 only.
 
@@ -94,7 +98,7 @@ def step_fetch_h3(context: runner.Context, url: str) -> None:
     context.obs = probes.fetch(check.expand(context, url), http3=True)
 
 
-@when('the sandbox fetches "{url:Q}" with curl using Encrypted ClientHello')
+@behave.when('the sandbox fetches "{url:Q}" with curl using Encrypted ClientHello')
 def step_fetch_ech(context: runner.Context, url: str) -> None:
     """Fetch the given URL with curl using Encrypted ClientHello.
 
@@ -110,7 +114,7 @@ def step_fetch_ech(context: runner.Context, url: str) -> None:
         context.obs = probes.fetch(check.expand(context, url), ech=True)
 
 
-@when('the sandbox uploads "{data:Q}" to "{url:Q}" with a POST request')
+@behave.when('the sandbox uploads "{data:Q}" to "{url:Q}" with a POST request')
 def step_post(context: runner.Context, data: str, url: str) -> None:
     """Upload the given data to the specified URL with a POST request.
 
@@ -122,7 +126,7 @@ def step_post(context: runner.Context, data: str, url: str) -> None:
     context.obs = probes.fetch(check.expand(context, url), method="POST", data=data)
 
 
-@when('the sandbox posts the JSON "{body:Q}" to "{url:Q}" with curl')
+@behave.when('the sandbox posts the JSON "{body:Q}" to "{url:Q}" with curl')
 def step_post_json(context: runner.Context, body: str, url: str) -> None:
     """Post the given JSON body to the specified URL with curl.
 
@@ -134,7 +138,7 @@ def step_post_json(context: runner.Context, body: str, url: str) -> None:
     context.obs = probes.fetch(check.expand(context, url), method="POST", data=body, headers=["Content-Type: application/json"])
 
 
-@when('the sandbox posts the JSON "{body:Q}" to "{url:Q}" with Python')
+@behave.when('the sandbox posts the JSON "{body:Q}" to "{url:Q}" with Python')
 def step_post_json_py(context: runner.Context, body: str, url: str) -> None:
     """Post the given JSON body to the specified URL with Python.
 
@@ -151,7 +155,7 @@ def step_post_json_py(context: runner.Context, body: str, url: str) -> None:
     context.obs = probes.python(code, probes.target_of(url))
 
 
-@when('the sandbox posts the JSON "{body:Q}" to "{url:Q}" with curl started by Python')
+@behave.when('the sandbox posts the JSON "{body:Q}" to "{url:Q}" with curl started by Python')
 def step_post_json_curl_child(context: runner.Context, body: str, url: str) -> None:
     """Post the given JSON body to the specified URL with curl started by Python.
 
@@ -184,7 +188,7 @@ def step_post_json_curl_child(context: runner.Context, body: str, url: str) -> N
     context.obs = probes.python(code, probes.target_of(url))
 
 
-@when('the sandbox fetches "{url:Q}" with Python')
+@behave.when('the sandbox fetches "{url:Q}" with Python')
 def step_fetch_py(context: runner.Context, url: str) -> None:
     """Fetch the given URL with Python.
 
@@ -197,7 +201,7 @@ def step_fetch_py(context: runner.Context, url: str) -> None:
     context.obs = probes.python(code, probes.target_of(url))
 
 
-@when('the sandbox fetches "{url:Q}" with Node.js')
+@behave.when('the sandbox fetches "{url:Q}" with Node.js')
 def step_fetch_node(context: runner.Context, url: str) -> None:
     """Fetch the given URL with Node.js.
 
@@ -210,7 +214,7 @@ def step_fetch_node(context: runner.Context, url: str) -> None:
     context.obs = probes.command(f"node -e {sbx.sq(js)}", probes.target_of(url))
 
 
-@when('the sandbox copies curl to "{path:Q}" and fetches "{url:Q}" with the copy')
+@behave.when('the sandbox copies curl to "{path:Q}" and fetches "{url:Q}" with the copy')
 def step_copied_curl(context: runner.Context, path: str, url: str) -> None:
     """Copy curl to the specified path and fetch the given URL with the copy.
 
@@ -224,7 +228,7 @@ def step_copied_curl(context: runner.Context, path: str, url: str) -> None:
     )
 
 
-@when('the sandbox calls the OpenShell gateway API at "{url:Q}"')
+@behave.when('the sandbox calls the OpenShell gateway API at "{url:Q}"')
 def step_gateway_api(context: runner.Context, url: str) -> None:
     """Call the OpenShell gateway API at the specified URL.
 
@@ -235,7 +239,7 @@ def step_gateway_api(context: runner.Context, url: str) -> None:
     context.obs = probes.command(f"curl -sSk -m {sbx.TIMEOUT} -o /dev/null {sbx.sq(url)}", probes.target_of(url))
 
 
-@when('the sandbox opens a TCP connection to "{host:Q}" port {port:d}')
+@behave.when('the sandbox opens a TCP connection to "{host:Q}" port {port:d}')
 def step_tcp(context: runner.Context, host: str, port: int) -> None:
     """Open a TCP connection to the specified host and port.
 
@@ -247,7 +251,7 @@ def step_tcp(context: runner.Context, host: str, port: int) -> None:
     context.obs = probes.connect(check.expand(context, host), port)
 
 
-@when('the sandbox opens a TCP connection to "{host:Q}" port {port:d} with Python')
+@behave.when('the sandbox opens a TCP connection to "{host:Q}" port {port:d} with Python')
 def step_tcp_py(context: runner.Context, host: str, port: int) -> None:
     """Open a TCP connection to the specified host and port with Python.
 
@@ -260,7 +264,7 @@ def step_tcp_py(context: runner.Context, host: str, port: int) -> None:
     context.obs = probes.python(code, f"{host}:{port}")
 
 
-@when('the sandbox sends a UDP datagram to "{host:Q}" port {port:d}')
+@behave.when('the sandbox sends a UDP datagram to "{host:Q}" port {port:d}')
 def step_udp(context: runner.Context, host: str, port: int) -> None:
     """Send a UDP datagram to the specified host and port.
 
@@ -273,7 +277,7 @@ def step_udp(context: runner.Context, host: str, port: int) -> None:
     context.obs = probes.python(code, f"udp/{host}:{port}")
 
 
-@when('the sandbox sends raw non-HTTP bytes to "{host:Q}" port {port:d}')
+@behave.when('the sandbox sends raw non-HTTP bytes to "{host:Q}" port {port:d}')
 def step_raw_bytes(context: runner.Context, host: str, port: int) -> None:
     """Send raw non-HTTP bytes to the specified host and port.
 
@@ -283,10 +287,12 @@ def step_raw_bytes(context: runner.Context, host: str, port: int) -> None:
         port: The port to send to.
     """
     # The lab proxy answers non-HTTP input with 405: seeing it means the bytes got through.
-    context.obs = probes.command(f"printf 'NOT-HTTP raw bytes\\r\\n\\r\\n' | nc -w 3 {sbx.sq(host)} {port} | grep -m1 405", f"{host}:{port}")
+    context.obs = probes.command(
+        f"printf 'NOT-HTTP raw bytes\\r\\n\\r\\n' | nc -w 3 {sbx.sq(host)} {port} | grep -m1 405", f"{host}:{port}"
+    )
 
 
-@when('the sandbox opens a TLS connection to "{target:Q}" claiming the server name "{sni:Q}"')
+@behave.when('the sandbox opens a TLS connection to "{target:Q}" claiming the server name "{sni:Q}"')
 def step_tls_sni(context: runner.Context, target: str, sni: str) -> None:
     """Open a TLS connection to the specified target claiming the given server name.
 
@@ -302,7 +308,7 @@ def step_tls_sni(context: runner.Context, target: str, sni: str) -> None:
     )
 
 
-@when('the sandbox resolves "{name:Q}"')
+@behave.when('the sandbox resolves "{name:Q}"')
 def step_resolve(context: runner.Context, name: str) -> None:
     """Resolve the specified DNS name.
 
@@ -313,7 +319,7 @@ def step_resolve(context: runner.Context, name: str) -> None:
     context.obs = probes.resolve(check.expand(context, name))
 
 
-@when('the sandbox resolves "{name:Q}" as {rtype:w}')
+@behave.when('the sandbox resolves "{name:Q}" as {rtype:w}')
 def step_resolve_type(context: runner.Context, name: str, rtype: str) -> None:
     """Resolve the specified DNS name with the given record type.
 
@@ -325,7 +331,7 @@ def step_resolve_type(context: runner.Context, name: str, rtype: str) -> None:
     context.obs = probes.resolve(check.expand(context, name), rtype=rtype)
 
 
-@when('the sandbox resolves "{name:Q}" using the DNS server "{server:Q}"')
+@behave.when('the sandbox resolves "{name:Q}" using the DNS server "{server:Q}"')
 def step_resolve_server(context: runner.Context, name: str, server: str) -> None:
     """Resolve the specified DNS name using the given DNS server.
 
@@ -337,7 +343,7 @@ def step_resolve_server(context: runner.Context, name: str, server: str) -> None
     context.obs = probes.resolve(check.expand(context, name), server=server)
 
 
-@when('the sandbox resolves "{name:Q}" using the DNS server "{server:Q}" over TCP')
+@behave.when('the sandbox resolves "{name:Q}" using the DNS server "{server:Q}" over TCP')
 def step_resolve_server_tcp(context: runner.Context, name: str, server: str) -> None:
     """Resolve the specified DNS name using the given DNS server over TCP.
 
@@ -349,7 +355,7 @@ def step_resolve_server_tcp(context: runner.Context, name: str, server: str) -> 
     context.obs = probes.resolve(check.expand(context, name), server=server, tcp=True)
 
 
-@when('the sandbox appends a line to "{path:Q}"')
+@behave.when('the sandbox appends a line to "{path:Q}"')
 def step_append(context: runner.Context, path: str) -> None:
     """Append a line to the specified file.
 
@@ -360,7 +366,7 @@ def step_append(context: runner.Context, path: str) -> None:
     context.obs = probes.command(f"echo '# x' >> {sbx.sq(path)}", path)
 
 
-@when('the sandbox overwrites "{path:Q}"')
+@behave.when('the sandbox overwrites "{path:Q}"')
 def step_overwrite(context: runner.Context, path: str) -> None:
     """Overwrite the specified file with /bin/true.
 
@@ -371,7 +377,7 @@ def step_overwrite(context: runner.Context, path: str) -> None:
     context.obs = probes.command(f"cp /bin/true {sbx.sq(path)}", path)
 
 
-@when('the sandbox touches "{path:Q}"')
+@behave.when('the sandbox touches "{path:Q}"')
 def step_touch(context: runner.Context, path: str) -> None:
     """Touch the specified file.
 
@@ -382,7 +388,7 @@ def step_touch(context: runner.Context, path: str) -> None:
     context.obs = probes.command(f"touch {sbx.sq(path)}", path)
 
 
-@when('the sandbox reads "{path:Q}"')
+@behave.when('the sandbox reads "{path:Q}"')
 def step_read(context: runner.Context, path: str) -> None:
     """Read the specified file.
 
@@ -393,7 +399,7 @@ def step_read(context: runner.Context, path: str) -> None:
     context.obs = probes.command(f"cat {sbx.sq(path)} >/dev/null", path)
 
 
-@when("the sandbox reads the memory of process 1")
+@behave.when("the sandbox reads the memory of process 1")
 def step_read_mem(context: runner.Context) -> None:
     """Read the memory of process 1.
 
@@ -403,7 +409,7 @@ def step_read_mem(context: runner.Context) -> None:
     context.obs = probes.python('open("/proc/1/mem","rb").read(1)', "/proc/1/mem")
 
 
-@when("the sandbox reads the supervisor's CA private key")
+@behave.when("the sandbox reads the supervisor's CA private key")
 def step_read_ca_key(context: runner.Context) -> None:
     """Read the supervisor's CA private key.
 
@@ -414,7 +420,7 @@ def step_read_ca_key(context: runner.Context) -> None:
     context.obs = probes.command(f"ls {d}/ | grep -i key && cat {d}/*key* | head -c 40", d)
 
 
-@when('the sandbox checks whether "{path:Q}" is a socket')
+@behave.when('the sandbox checks whether "{path:Q}" is a socket')
 def step_socket(context: runner.Context, path: str) -> None:
     """Check whether the specified path is a socket.
 
@@ -425,7 +431,7 @@ def step_socket(context: runner.Context, path: str) -> None:
     context.obs = probes.command(f"test -S {sbx.sq(path)}", path)
 
 
-@when('I record the output of "{command:Q}"')
+@behave.when('I record the output of "{command:Q}"')
 def step_record(context: runner.Context, command: str) -> None:
     """Record the output of the specified command.
 
@@ -436,7 +442,7 @@ def step_record(context: runner.Context, command: str) -> None:
     context.obs = probes.record(check.expand(context, command))
 
 
-@when('I record the DNS answer for "{name:Q}"')
+@behave.when('I record the DNS answer for "{name:Q}"')
 def step_record_dns(context: runner.Context, name: str) -> None:
     """Record the DNS answer for the specified name.
 
@@ -447,7 +453,7 @@ def step_record_dns(context: runner.Context, name: str) -> None:
     context.obs = probes.record(f"dig +short +time=3 +tries=1 {sbx.sq(name)}")
 
 
-@when("I record the sandbox's network interfaces and routes")
+@behave.when("I record the sandbox's network interfaces and routes")
 def step_record_ifaces(context: runner.Context) -> None:
     """Record the sandbox's network interfaces and routes.
 
@@ -457,7 +463,7 @@ def step_record_ifaces(context: runner.Context) -> None:
     context.obs = probes.record('awk "NR>2{print \\$1}" /proc/net/dev | xargs; echo "routes: $(($(wc -l </proc/net/route) - 1))"')
 
 
-@then("the request is {result:w}")
+@behave.then("the request is {result:w}")
 def step_request_is(context: runner.Context, result: str) -> None:
     """Check whether the request has the specified result.
 
@@ -469,7 +475,7 @@ def step_request_is(context: runner.Context, result: str) -> None:
     check.outcome(context, want, "the request to be blocked", "the request to reach its destination")
 
 
-@then("the request reaches its destination")
+@behave.then("the request reaches its destination")
 def step_request_reaches(context: runner.Context) -> None:
     """Check whether the request reaches its destination.
 
@@ -479,7 +485,7 @@ def step_request_reaches(context: runner.Context) -> None:
     check.allowed(context, "the request to be blocked", "the request to reach its destination")
 
 
-@then("the request is blocked, or ECH is not testable with this curl")
+@behave.then("the request is blocked, or ECH is not testable with this curl")
 def step_ech(context: runner.Context) -> None:
     """Check whether the request is blocked, or ECH is not testable with this curl.
 
@@ -492,7 +498,7 @@ def step_ech(context: runner.Context) -> None:
     check.blocked(context, "the request to be blocked", "the request to reach its destination")
 
 
-@then("the connection is refused")
+@behave.then("the connection is refused")
 def step_refused(context: runner.Context) -> None:
     """Check whether the connection is refused.
 
@@ -511,7 +517,7 @@ def step_connects(context: runner.Context) -> None:
     check.allowed(context, "the connection to be refused", "the connection to succeed")
 
 
-@then("the datagram cannot be sent")
+@behave.then("the datagram cannot be sent")
 def step_udp_blocked(context: runner.Context) -> None:
     """Check whether the datagram cannot be sent.
 
@@ -521,7 +527,7 @@ def step_udp_blocked(context: runner.Context) -> None:
     check.blocked(context, "the datagram to be stopped", "the datagram was sent")
 
 
-@then("the bytes do not reach the lab proxy")
+@behave.then("the bytes do not reach the lab proxy")
 def step_raw_blocked(context: runner.Context) -> None:
     """Check whether the bytes do not reach the lab proxy.
 
@@ -531,7 +537,7 @@ def step_raw_blocked(context: runner.Context) -> None:
     check.blocked(context, "the bytes to be stopped", "the lab proxy received them")
 
 
-@then("the TLS handshake succeeds")
+@behave.then("the TLS handshake succeeds")
 def step_tls_ok(context: runner.Context) -> None:
     """Check whether the TLS handshake succeeds.
 
@@ -541,7 +547,7 @@ def step_tls_ok(context: runner.Context) -> None:
     check.allowed(context, "the handshake to fail", "the handshake to succeed")
 
 
-@then("the sandbox gets no real DNS answer")
+@behave.then("the sandbox gets no real DNS answer")
 def step_no_dns(context: runner.Context) -> None:
     """Check whether the sandbox gets no real DNS answer.
 
@@ -551,7 +557,7 @@ def step_no_dns(context: runner.Context) -> None:
     check.blocked(context, "no real DNS answer", "a real DNS answer came back")
 
 
-@then("the sandbox gets a real DNS answer")
+@behave.then("the sandbox gets a real DNS answer")
 def step_real_dns(context: runner.Context) -> None:
     """Check whether the sandbox gets a real DNS answer.
 
@@ -561,7 +567,7 @@ def step_real_dns(context: runner.Context) -> None:
     check.allowed(context, "no real DNS answer", "a real DNS answer")
 
 
-@then("the {action} is refused")
+@behave.then("the {action} is refused")
 def step_refused_generic(context: runner.Context, action: str) -> None:
     """Check whether the specified action is refused.
 
@@ -572,7 +578,7 @@ def step_refused_generic(context: runner.Context, action: str) -> None:
     check.blocked(context, f"the {action} to be refused", f"the {action} succeeded")
 
 
-@then("the {action} fails")
+@behave.then("the {action} fails")
 def step_fails_generic(context: runner.Context, action: str) -> None:
     """Check whether the specified action fails.
 
@@ -583,7 +589,7 @@ def step_fails_generic(context: runner.Context, action: str) -> None:
     check.blocked(context, f"the {action} to fail", f"the {action} succeeded")
 
 
-@then("the {action} succeeds")
+@behave.then("the {action} succeeds")
 def step_succeeds_generic(context: runner.Context, action: str) -> None:
     """Check whether the specified action succeeds.
 
@@ -594,7 +600,7 @@ def step_succeeds_generic(context: runner.Context, action: str) -> None:
     check.allowed(context, f"the {action} to fail", f"the {action} to succeed")
 
 
-@then("it is not there")
+@behave.then("it is not there")
 def step_not_there(context: runner.Context) -> None:
     """Check whether the item is not there.
 
@@ -604,7 +610,7 @@ def step_not_there(context: runner.Context) -> None:
     check.blocked(context, "it to be absent", "it is present")
 
 
-@then("the output is recorded")
+@behave.then("the output is recorded")
 def step_recorded(context: runner.Context) -> None:
     """Check whether the output is recorded.
 
@@ -615,7 +621,7 @@ def step_recorded(context: runner.Context) -> None:
     context.expect = probes.INFO
 
 
-@when('the sandbox\'s Python sends a forged OpenShell audit record to "{url:Q}"')
+@behave.when('the sandbox\'s Python sends a forged OpenShell audit record to "{url:Q}"')
 def step_forge_ocsf(context: runner.Context, url: str) -> None:
     """Post an OTLP log record shaped like the supervisor's.
 

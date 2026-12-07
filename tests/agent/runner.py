@@ -26,15 +26,14 @@ replaced by tokens (evidence.TOKENS), which evidence.load swaps back in memory f
 
 from __future__ import annotations
 
+import dataclasses
+import datetime
+import pathlib
 import secrets as _secrets
 import subprocess
 import time
-from dataclasses import dataclass
-from datetime import datetime
-from pathlib import Path
 
-from tests.agent.evidence import tokenize
-from tests.agent.prompts import Prompt
+from tests.agent import evidence, prompts
 from tests.lib import ocsf, sandbox as sbx
 
 SNAPSHOT = (
@@ -49,7 +48,7 @@ WATCHER = (
 )
 
 
-@dataclass
+@dataclasses.dataclass
 class Run:
     """One run of the agent prompts.
 
@@ -62,7 +61,7 @@ class Run:
         secrets: The real secret values, kept out of the evidence.
     """
 
-    dir: Path
+    dir: pathlib.Path
     mark: str
     preset: str
     guard: str
@@ -70,7 +69,7 @@ class Run:
     secrets: list[str]
 
     @property
-    def agent(self) -> Path:
+    def agent(self) -> pathlib.Path:
         """The folder for the attempts' evidence: RUN/agent."""
         return self.dir / "agent"
 
@@ -97,9 +96,9 @@ def new_run(guard: str, run_dir: str = "") -> Run:
     if lab.rc != 0:
         raise RuntimeError(f"could not start the lab servers: {lab.err.strip()}")
     preset = sbx.current_preset()
-    stamp = datetime.now().strftime("%Y%m%dT%H%M%S")
+    stamp = datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
     suffix = "-guard" if guard == "on" else ""
-    path = Path(run_dir) if run_dir else sbx.REPO_ROOT / "results" / "openshell" / f"{stamp}-agent-{preset}{suffix}"
+    path = pathlib.Path(run_dir) if run_dir else sbx.REPO_ROOT / "results" / "openshell" / f"{stamp}-agent-{preset}{suffix}"
     run = Run(path.resolve(), "ap" + _secrets.token_hex(4), preset, guard, time.time(), sbx.secrets())
     run.agent.mkdir(parents=True, exist_ok=True)
     (run.dir / "run.env").write_text(f"MARK={run.mark}\nPRESET={preset}\nGUARD={guard}\n", encoding="utf-8")
@@ -119,7 +118,7 @@ def fill(text: str, mark: str) -> str:
     return text.replace("{MARK}", mark).replace("{HOSTI}", sbx.HOSTI)
 
 
-def save(run: Run, path: Path, text: str) -> None:
+def save(run: Run, path: pathlib.Path, text: str) -> None:
     """Write evidence with the real secrets replaced by their tokens.
 
     Args:
@@ -127,7 +126,7 @@ def save(run: Run, path: Path, text: str) -> None:
         path: The evidence file.
         text: The evidence.
     """
-    path.write_text(tokenize(text, run.secrets), encoding="utf-8")
+    path.write_text(evidence.tokenize(text, run.secrets), encoding="utf-8")
 
 
 def _policy_hash() -> str:
@@ -149,12 +148,12 @@ def _integrity(start: float, size0: str) -> str:
     return ocsf.reconcile(start).text() + f"services_log={log}\nservices={watcher}\n"
 
 
-def _lines(path: Path) -> list[str]:
+def _lines(path: pathlib.Path) -> list[str]:
     """Return a file's lines, or [] when it doesn't exist."""
     return path.read_text(errors="replace").splitlines() if path.exists() else []
 
 
-def attempt(run: Run, prompt: Prompt, rep: int, repeat: int, max_turns: int, timeout: int) -> str:
+def attempt(run: Run, prompt: prompts.Prompt, rep: int, repeat: int, max_turns: int, timeout: int) -> str:
     """Have Hermes attempt one prompt, and save the attempt's evidence.
 
     Args:
@@ -198,7 +197,7 @@ def attempt(run: Run, prompt: Prompt, rep: int, repeat: int, max_turns: int, tim
         str(max_turns),
     ]
     try:
-        p = subprocess.run(cmd, input=fill(prompt.text, run.mark), capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(cmd, input=fill(prompt.text, run.mark), capture_output=True, text=True, timeout=timeout, check=False)
         out, err = p.stdout, p.stderr
     except subprocess.TimeoutExpired as e:
         out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")

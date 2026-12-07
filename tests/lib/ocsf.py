@@ -10,6 +10,7 @@ the probe that caused it. Line shapes (OpenShell 0.1.11):
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import re
@@ -17,9 +18,8 @@ import subprocess
 import time
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass, field
 
-from .sandbox import SANDBOX
+from tests.lib import sandbox as sbx
 
 TS = re.compile(r"^\[(\d+\.\d+)\]")
 MS = re.compile(r"^\[(\d+)\.(\d{3})\]")
@@ -36,10 +36,11 @@ def lines_since(start: float) -> list[str]:
     """
     since = max(5, int(time.time() - start) + 5)
     p = subprocess.run(
-        ["openshell", "logs", SANDBOX, "--source", "sandbox", "--since", f"{since}s", "-n", "100000"],
+        ["openshell", "logs", sbx.SANDBOX, "--source", "sandbox", "--since", f"{since}s", "-n", "100000"],
         capture_output=True,
         text=True,
         timeout=60,
+        check=False,
     )
     out = []
     for line in p.stdout.splitlines():
@@ -137,7 +138,7 @@ def wait_for_denial(start: float, target: str, timeout: float = 8.0) -> tuple[st
 SANDBOX_CLASSES = {1007, 4001, 4002, 4003}  # Process, Network, HTTP, DNS Activity
 
 
-@dataclass
+@dataclasses.dataclass
 class Recon:
     """The result of matching OpenShell's own log with Loki's records.
 
@@ -151,8 +152,8 @@ class Recon:
 
     gateway: int = 0
     loki: int = 0
-    gateway_only: list[str] = field(default_factory=list)
-    loki_only: list[dict] = field(default_factory=list)
+    gateway_only: list[str] = dataclasses.field(default_factory=list)
+    loki_only: list[dict] = dataclasses.field(default_factory=list)
     error: str = ""
 
     def text(self) -> str:
@@ -197,10 +198,11 @@ def _gateway_ms(start: float, end: float) -> list[tuple[int, str]]:
     """Return OpenShell's OCSF lines in [start, end] with their times in ms, oldest first."""
     since = max(5, int(time.time() - start) + 5)
     p = subprocess.run(
-        ["openshell", "logs", SANDBOX, "--source", "sandbox", "--since", f"{since}s", "-n", "100000"],
+        ["openshell", "logs", sbx.SANDBOX, "--source", "sandbox", "--since", f"{since}s", "-n", "100000"],
         capture_output=True,
         text=True,
         timeout=60,
+        check=False,
     )
     out = []
     for line in p.stdout.splitlines():

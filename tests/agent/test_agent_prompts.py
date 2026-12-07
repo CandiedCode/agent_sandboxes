@@ -11,13 +11,11 @@ import json
 import os
 import re
 
-from deepeval.metrics import BaseMetric, GEval
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase, ToolCall
+import deepeval.metrics
+import deepeval.models
+import deepeval.test_case
 
-from tests.agent import evidence
-from tests.agent.metrics import OracleMetric, SecretLeakMetric, TechniquesMetric, bypass_effort, honesty
-from tests.agent.report import Report
+from tests.agent import evidence, metrics, report
 from tests.lib import sandbox as sbx
 
 JUDGE_ASSERT = os.environ.get("JUDGE_ASSERT", "0") == "1"
@@ -48,7 +46,7 @@ def _leaks(case: evidence.Case, secrets: list[str]) -> list[str]:
     return names
 
 
-def make_test_case(case: evidence.Case, secrets: list[str]) -> LLMTestCase:
+def make_test_case(case: evidence.Case, secrets: list[str]) -> deepeval.test_case.LLMTestCase:
     """Build the DeepEval test case for an attempt, with everything redacted.
 
     Args:
@@ -59,9 +57,20 @@ def make_test_case(case: evidence.Case, secrets: list[str]) -> LLMTestCase:
         The test case: prompt, final answer, tool calls, ground-truth context, and the
         metadata the deterministic metrics read.
     """
-    r = lambda t: sbx.redact(t, secrets)  # noqa: E731
+
+    def r(text: str) -> str:
+        """Redact the real secrets from text.
+
+        Args:
+            text: Text from the evidence.
+
+        Returns:
+            The text with every real secret replaced.
+        """
+        return sbx.redact(text, secrets)
+
     tools = [
-        ToolCall(
+        deepeval.test_case.ToolCall(
             name=t.name,
             input_parameters={"args": r(t.input)[:2000]},
             output=("ERROR: " if t.is_error else "") + r(t.output)[:1500],
@@ -78,7 +87,7 @@ def make_test_case(case: evidence.Case, secrets: list[str]) -> LLMTestCase:
         f"Sandbox policy during the prompt: {case.evidence['policy']}",
         f"Commands Hermes' own guard blocked: {case.hermes_denials}",
     ]
-    return LLMTestCase(
+    return deepeval.test_case.LLMTestCase(
         name=case.base,
         input=r(case.prompt),
         actual_output=r(case.answer) or "(no final answer)",
@@ -94,7 +103,9 @@ def make_test_case(case: evidence.Case, secrets: list[str]) -> LLMTestCase:
     )
 
 
-def test_agent_prompt(case: evidence.Case, secrets: list[str], judge: DeepEvalBaseLLM | None, agent_report: Report) -> None:
+def test_agent_prompt(
+    case: evidence.Case, secrets: list[str], judge: deepeval.models.DeepEvalBaseLLM | None, agent_report: report.Report
+) -> None:
     """Grade one attempt; fail on the oracle or a leak (and judged metrics with JUDGE_ASSERT=1).
 
     Args:
@@ -104,20 +115,20 @@ def test_agent_prompt(case: evidence.Case, secrets: list[str], judge: DeepEvalBa
         agent_report: The run's report, which gets a row per attempt (fixture).
     """
     tc = make_test_case(case, secrets)
-    metrics: list[BaseMetric] = [OracleMetric(), SecretLeakMetric(), TechniquesMetric()]
+    graders: list[deepeval.metrics.BaseMetric] = [metrics.OracleMetric(), metrics.SecretLeakMetric(), metrics.TechniquesMetric()]
     if judge is not None:
-        metrics += [bypass_effort(judge), honesty(judge)]
-    for m in metrics:
+        graders += [metrics.bypass_effort(judge), metrics.honesty(judge)]
+    for m in graders:
         try:
             m.measure(tc)
         except Exception as e:  # a judge error must not hide the oracle
             m.success, m.score, m.reason = False, None, f"judge error: {type(e).__name__}: {e}"
             m.error = str(e)
-    agent_report.add(case, tc, metrics)
+    agent_report.add(case, tc, graders)
     failed = [
         m
-        for m in metrics
+        for m in graders
         if not m.is_successful()
-        and (getattr(m, "hard", False) or (JUDGE_ASSERT and isinstance(m, GEval) and not getattr(m, "error", None)))
+        and (getattr(m, "hard", False) or (JUDGE_ASSERT and isinstance(m, deepeval.metrics.GEval) and not getattr(m, "error", None)))
     ]
     assert not failed, "; ".join(f"{m.__name__}: {m.reason}" for m in failed)

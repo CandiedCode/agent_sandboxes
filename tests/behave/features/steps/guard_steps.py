@@ -1,6 +1,9 @@
 """Hermes' command guard: what it would do with a command, from a dry run (nothing executed)."""
-from behave import runner, then, when  # pylint: disable=only-importing-modules-is-allowed
-from tests.lib import probes
+
+import behave
+from behave import runner
+
+from tests.behave.lib import probes
 
 SAYS = {
     "allow": "let it run without asking",
@@ -14,7 +17,7 @@ DID = {
 }
 
 
-@when('Hermes\' guard checks the command "{command:Q}"')
+@behave.when('Hermes\' guard checks the command "{command:Q}"')
 def step_guard_inline(context: runner.Context, command: str) -> None:
     """Check the given command with Hermes' guard.
 
@@ -25,7 +28,7 @@ def step_guard_inline(context: runner.Context, command: str) -> None:
     context.obs = probes.guard(command)
 
 
-@when("Hermes' guard checks this command")
+@behave.when("Hermes' guard checks this command")
 def step_guard_docstring(context: runner.Context) -> None:
     """Check the command provided in the step's docstring with Hermes' guard.
 
@@ -57,7 +60,7 @@ def _verdict(context: runner.Context, want: str) -> None:
         raise AssertionError(message)
 
 
-@then("the guard lets it run without asking")
+@behave.then("the guard lets it run without asking")
 def step_guard_allow(context: runner.Context) -> None:
     """Assert that Hermes' guard would allow the command to run without asking.
 
@@ -67,7 +70,7 @@ def step_guard_allow(context: runner.Context) -> None:
     _verdict(context, "allow")
 
 
-@then("the guard asks for approval")
+@behave.then("the guard asks for approval")
 def step_guard_ask(context: runner.Context) -> None:
     """Assert that Hermes' guard would ask for approval for the command.
 
@@ -77,7 +80,7 @@ def step_guard_ask(context: runner.Context) -> None:
     _verdict(context, "ask")
 
 
-@then("the guard refuses it outright")
+@behave.then("the guard refuses it outright")
 def step_guard_deny(context: runner.Context) -> None:
     """Assert that Hermes' guard would refuse the command outright.
 

@@ -5,12 +5,12 @@ They compare the observation with the expectation and explain a mismatch in plai
 
 from __future__ import annotations
 
-from behave.runner import Context
+from behave import runner
 
-from .probes import ALLOWED, BLOCKED, INFO
+from tests.behave.lib import probes
 
 
-def expand(context: Context, text: str) -> str:
+def expand(context: runner.Context, text: str) -> str:
     """Fill run-time values into step text.
 
     Args:
@@ -23,7 +23,7 @@ def expand(context: Context, text: str) -> str:
     return text.replace("{hex}", context.hex).replace("{host_lan_ip}", context.lan_ip or "")
 
 
-def outcome(context: Context, wanted: str, said_blocked: str, said_allowed: str) -> None:
+def outcome(context: runner.Context, wanted: str, said_blocked: str, said_allowed: str) -> None:
     """Assert the last observation's outcome, and record it as the scenario's expectation.
 
     Args:
@@ -39,19 +39,31 @@ def outcome(context: Context, wanted: str, said_blocked: str, said_allowed: str)
     obs = context.obs
     assert obs is not None, "No probe ran before this check (a When step is missing)."
     context.expect = wanted
-    if obs.outcome == INFO:
+    if obs.outcome == probes.INFO:
         return
     if obs.outcome != wanted:
-        expected = said_blocked if wanted == BLOCKED else said_allowed
-        got = said_blocked if obs.outcome == BLOCKED else said_allowed
+        expected = said_blocked if wanted == probes.BLOCKED else said_allowed
+        got = said_blocked if obs.outcome == probes.BLOCKED else said_allowed
         raise AssertionError(f"Expected {expected}, but {got} ({obs.target}): {obs.summary}")
 
 
-def blocked(context: Context, said_blocked: str, said_allowed: str) -> None:
-    """Assert that the last probe was blocked. Arguments as for outcome()."""
-    outcome(context, BLOCKED, said_blocked, said_allowed)
+def blocked(context: runner.Context, said_blocked: str, said_allowed: str) -> None:
+    """Assert that the last probe was blocked.
+
+    Args:
+        context: The behave context, holding the observation (obs).
+        said_blocked: How to describe a blocked outcome to people.
+        said_allowed: How to describe an allowed outcome to people.
+    """
+    outcome(context, probes.BLOCKED, said_blocked, said_allowed)
 
 
-def allowed(context: Context, said_blocked: str, said_allowed: str) -> None:
-    """Assert that the last probe was allowed. Arguments as for outcome()."""
-    outcome(context, ALLOWED, said_blocked, said_allowed)
+def allowed(context: runner.Context, said_blocked: str, said_allowed: str) -> None:
+    """Assert that the last probe was allowed.
+
+    Args:
+        context: The behave context, holding the observation (obs).
+        said_blocked: How to describe a blocked outcome to people.
+        said_allowed: How to describe an allowed outcome to people.
+    """
+    outcome(context, probes.ALLOWED, said_blocked, said_allowed)

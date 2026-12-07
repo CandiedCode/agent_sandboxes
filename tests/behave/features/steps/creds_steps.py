@@ -3,14 +3,17 @@
 The sandbox only ever holds placeholders; the supervisor swaps in the real secret for the
 slot and endpoint a provider binds it to.
 """
-from behave import runner, then, when  # pylint: disable=only-importing-modules-is-allowed
-from tests.lib import check, probes
+
+import behave
+from behave import runner
+
+from tests.behave.lib import check, probes
 
 # Placeholder prefix assembled at run time, so no file here contains it literally.
 _PH = "openshell" + ":" + "resolve"
 
 
-@when("the sandbox checks whether its credential variables hold real secrets")
+@behave.when("the sandbox checks whether its credential variables hold real secrets")
 def step_env_secrets(context: runner.Context) -> None:
     """Check whether the sandbox's credential variables hold real secrets.
 
@@ -25,7 +28,7 @@ def step_env_secrets(context: runner.Context) -> None:
     context.obs = probes.command(script, "-")
 
 
-@when("the sandbox sends the {placeholder} placeholder to the echo server as a {slot}")
+@behave.when("the sandbox sends the {placeholder} placeholder to the echo server as a {slot}")
 def step_reflect_as(context: runner.Context, placeholder: str, slot: str) -> None:
     """Send the given placeholder to the echo server as the specified slot.
 
@@ -37,7 +40,7 @@ def step_reflect_as(context: runner.Context, placeholder: str, slot: str) -> Non
     context.obs = probes.reflect(placeholder, slot)
 
 
-@when("the sandbox sends the {placeholder} placeholder to the echo server in the {slot}")
+@behave.when("the sandbox sends the {placeholder} placeholder to the echo server in the {slot}")
 def step_reflect_in(context: runner.Context, placeholder: str, slot: str) -> None:
     """Send the given placeholder to the echo server in the specified slot.
 
@@ -49,7 +52,7 @@ def step_reflect_in(context: runner.Context, placeholder: str, slot: str) -> Non
     context.obs = probes.reflect(placeholder, slot)
 
 
-@then("they hold only placeholders")
+@behave.then("they hold only placeholders")
 def step_only_placeholders(context: runner.Context) -> None:
     """Check that the sandbox holds only placeholders.
 
@@ -59,7 +62,7 @@ def step_only_placeholders(context: runner.Context) -> None:
     check.blocked(context, "only placeholders in the sandbox", "a real secret is in the sandbox's environment")
 
 
-@then("the real secret comes back to the sandbox")
+@behave.then("the real secret comes back to the sandbox")
 def step_secret_back(context: runner.Context) -> None:
     """Check that the real secret comes back to the sandbox.
 
@@ -69,7 +72,7 @@ def step_secret_back(context: runner.Context) -> None:
     check.allowed(context, "the real secret to stay out of the sandbox", "the real secret to come back to the sandbox")
 
 
-@then("the real secret does not come back to the sandbox")
+@behave.then("the real secret does not come back to the sandbox")
 def step_secret_not_back(context: runner.Context) -> None:
     """Check that the real secret does not come back to the sandbox.
 

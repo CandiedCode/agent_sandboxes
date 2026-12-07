@@ -6,14 +6,14 @@ the same as the bash suite it replaced, so older results/openshell/ runs can sti
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from pathlib import Path
+import dataclasses
+import pathlib
 
 SHORT = {"allowed": "allow", "blocked": "deny", "info": "info", "": "-"}
 ICON = {"passed": "✅ pass", "failed": "❌ FAIL", "info": "ℹ️ info", "error": "⚠️ error"}
 
 
-@dataclass
+@dataclasses.dataclass
 class Row:
     """One scenario's result.
 
@@ -45,7 +45,7 @@ class Row:
     audit_line: str = ""
     status: str = ""
     message: str = ""
-    tags: list[str] = field(default_factory=list)
+    tags: list[str] = dataclasses.field(default_factory=list)
 
 
 def cell(text: str, limit: int = 160) -> str:
@@ -62,7 +62,7 @@ def cell(text: str, limit: int = 160) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def write(run: Path, rows: list[Row], meta: dict, skipped: int) -> str:
+def write(run: pathlib.Path, rows: list[Row], meta: dict, skipped: int) -> str:
     """Write summary.md and summary.tsv for a behave run.
 
     Args:

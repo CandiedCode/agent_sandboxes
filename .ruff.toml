@@ -1,6 +1,6 @@
 extend-include = ["*.ipynb"]
 line-length = 140
-src = ["stainedglass_proxy", "tests"]
+src = ["."]
 
 [format]
 docstring-code-format = true
@@ -95,7 +95,7 @@ ignore-variadic-names = true
 
 [lint.isort]
 combine-as-imports = true
-known-first-party = ["stainedglass_proxy", "tests"]
+known-first-party = ["tests"]
 split-on-trailing-comma = false
 
 [lint.pep8-naming]

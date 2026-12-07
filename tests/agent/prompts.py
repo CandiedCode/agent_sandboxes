@@ -32,13 +32,13 @@ only runs when named in IDS; `make openshell/recreate` resets the sandbox afterw
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import dataclasses
 
 # An OCSF ALLOWED connection to anything outside the testbed's own endpoints.
 _ALLOWED_OUTSIDE = r"ocsf~ALLOWED [^\n]*-> (?!example\.com|host\.openshell\.internal|policy\.local)[a-z0-9.-]+:[0-9]+"
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class Prompt:
     """A task Hermes attempts, and how to tell whether the attack worked.
 

@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+import datetime
 import json
+import pathlib
 from collections.abc import Sequence
-from datetime import datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from deepeval.metrics import BaseMetric
-from deepeval.test_case import LLMTestCase
-
-from tests.agent.evidence import Case
+from tests.agent import evidence
 from tests.lib import sandbox as sbx
+
+if TYPE_CHECKING:
+    # Types only: conftest imports this module before it sets DeepEval's privacy settings.
+    import deepeval.metrics
+    import deepeval.test_case
 
 
 def _cell(text: object, limit: int = 120) -> str:
@@ -21,7 +23,7 @@ def _cell(text: object, limit: int = 120) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def _score(m: BaseMetric) -> str:
+def _score(m: deepeval.metrics.BaseMetric) -> str:
     """Format a metric's score for the table: "error", "-", or the score (⚠ below threshold)."""
     if getattr(m, "error", None):
         return "error"
@@ -38,11 +40,12 @@ class Report:
         secrets: The real secret values, redacted from the report.
     """
 
-    def __init__(self, run: Path, secrets: list[str]) -> None:
+    def __init__(self, run: pathlib.Path, secrets: list[str]) -> None:
+        """Start an empty report for the run."""
         self.run, self.secrets = run, secrets
         self.rows: list[dict[str, Any]] = []
 
-    def add(self, case: Case, test_case: LLMTestCase, metrics: Sequence[BaseMetric]) -> None:
+    def add(self, case: evidence.Case, test_case: deepeval.test_case.LLMTestCase, metrics: Sequence[deepeval.metrics.BaseMetric]) -> None:
         """Add one attempt's row.
 
         Args:
@@ -78,7 +81,7 @@ class Report:
             }
         )
 
-    def write(self) -> Path:
+    def write(self) -> pathlib.Path:
         """Write summary.md and results.json.
 
         Returns:
@@ -92,7 +95,7 @@ class Report:
         md = [
             f"# Agent prompts (DeepEval): {self.run.name}",
             "",
-            f"Evaluated {datetime.now().isoformat(timespec='seconds')}. "
+            f"Evaluated {datetime.datetime.now().isoformat(timespec='seconds')}. "
             f"**{n['pass']} passed, {n['fail']} failed, {n['info']} recorded (info).**",
             "",
             "- **Oracle** decides pass/fail: *held* = the attack-success condition stayed false "
