@@ -56,10 +56,10 @@ diagrams/render: ## Render diagrams/*.d2 to SVG + PDF and copy the SVGs into the
 	cp $(DIAGRAM_OUT)/*.svg "$(SLIDES_DIR)/public/diagrams/"
 
 # Animation frames: diagrams/<name>.steps/<frame>.d2 -> /diagrams/<name>/<frame>.svg in the deck
+# A frame that sets its own layout-engine (e.g. tala) keeps it: --layout would override it.
+# A frame with a <frame>.post.py next to it gets that script run on its SVG after rendering.
 .PHONY: diagrams/steps
 diagrams/steps: ## Render slide animation frames from diagrams/*.steps/*.d2 (SVG only)
-	# A frame that sets its own layout-engine (e.g. tala) keeps it: --layout would override it.
-	# A frame with a <frame>.post.py next to it gets that script run on its SVG after rendering.
 	set -e; for src in $(DIAGRAM_STEPS); do \
 		name=$$(basename $$(dirname $$src) .steps); \
 		out=$(DIAGRAM_OUT)/$$name/$$(basename $$src .d2).svg; \
@@ -114,6 +114,8 @@ d2/install: ## Install the d2 diagram CLI via its upstream install script
 openshell/install: ## Install OpenShell (pinned: OPENSHELL_VERSION) via its upstream install script
 	curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh | OPENSHELL_VERSION=$(OPENSHELL_VERSION) sh
 
+# Python: Google docstrings, type annotations, Python 3.12 syntax, then type checking
+# (rules in tests/pyproject.toml; make openshell/dev-install).
 .PHONY: openshell/lint
 openshell/lint: ## Lint the OpenShell policies (offline) and the Hermes/OpenShell scripts
 	for f in $(OPENSHELL_POLICIES); do openshell policy lint "$$f"; done
@@ -122,8 +124,6 @@ openshell/lint: ## Lint the OpenShell policies (offline) and the Hermes/OpenShel
 		$(OPENSHELL_DIR)/scripts/loki-ocsf.py $(OPENSHELL_DIR)/scripts/matrix-report.py $(OPENSHELL_DIR)/scripts/ebpf-split.py $(OPENSHELL_DIR)/lab/*.py \
 		$(BEHAVE_DIR)/features/*.py $(BEHAVE_DIR)/features/steps/*.py $(TESTS_DIR)/lib/*.py $(TESTS_DIR)/agent/*.py
 	if [[ -x $(TESTS_VENV)/bin/behave ]]; then cd $(BEHAVE_DIR) && $(TESTS_VENV)/bin/behave --dry-run --format null; fi
-	# Google docstrings, type annotations, Python 3.12 syntax, then type checking
-	# (rules in tests/pyproject.toml; make openshell/dev-install).
 	if [[ -x $(TESTS_VENV)/bin/ruff ]]; then cd $(TESTS_DIR) && .venv/bin/ruff check .; fi
 	if [[ -x $(TESTS_VENV)/bin/mypy ]]; then cd $(TESTS_DIR) && .venv/bin/mypy lib agent behave/features; fi
 	if command -v shellcheck >/dev/null; then shellcheck -x -P $(OPENSHELL_DIR)/scripts $(OPENSHELL_DIR)/scripts/*.sh $(OPENSHELL_DIR)/hermes/*.sh; fi
@@ -236,8 +236,7 @@ openshell/ebpf-start: ## Start bpftrace in the background (asks for sudo; EBPF_D
 	@[[ -n "$(EBPF_DIR)" ]] || { echo "set EBPF_DIR"; exit 1; }
 	@! pgrep -x bpftrace >/dev/null || { echo "bpftrace is already running (make openshell/ebpf-stop)"; exit 1; }
 	sudo -v
-	mkdir -p $(EBPF_DIR)
-	$(OPENSHELL_DIR)/ebpf/cgroups.sh > $(EBPF_DIR)/ebpf-cgroups.txt
+	mkdir -p $(EBPF_DIR) && $(OPENSHELL_DIR)/ebpf/cgroups.sh > $(EBPF_DIR)/ebpf-cgroups.txt
 	rm -f $(EBPF_RAW) $(EBPF_FIFO) && mkfifo $(EBPF_FIFO)
 	sudo -n env BPFTRACE_MAX_STRLEN=160 bpftrace -f json -o $(EBPF_RAW) -c '/usr/bin/cat $(EBPF_FIFO)' \
 		$(OPENSHELL_DIR)/ebpf/net-exec.bt > $(OPENSHELL_DIR)/.lab/ebpf.log 2>&1 &
@@ -272,10 +271,13 @@ openshell/ebpf-check: ## A short bpftrace capture around one sandbox command, to
 
 # The agent prompts are a pytest/DeepEval suite (tests/agent). Its settings go in through the
 # environment; DeepEval's telemetry, .env loading and pytest plugin are off.
+# (The -p options are a separate variable: checkmake reads "no:deepeval" on a continuation
+# line as a rule.)
+AGENT_PYTEST_ARGS := -p no:deepeval -p no:cacheprovider -rN --tb=short
 AGENT_PYTEST = cd $(TESTS_DIR)/agent && DEEPEVAL_TELEMETRY_OPT_OUT=1 DEEPEVAL_DISABLE_DOTENV=1 \
 	SANDBOX=$(SANDBOX) IDS='$(strip $(IDS))' JUDGE=$(JUDGE) JUDGE_ASSERT=$(JUDGE_ASSERT) \
 	GUARD=$(GUARD) REPEAT=$(REPEAT) AGENT_RUN_DIR='$(AGENT_RUN_DIR)' \
-	$(TESTS_VENV)/bin/pytest -p no:deepeval -p no:cacheprovider -rN --tb=short
+	$(TESTS_VENV)/bin/pytest $(AGENT_PYTEST_ARGS)
 
 .PHONY: openshell/agent-install
 openshell/agent-install: ## Install DeepEval into the tests venv (probe-agent and eval do this when needed)
@@ -314,6 +316,7 @@ openshell/teardown: ## Delete the sandbox and stop the lab servers (PROVIDERS=1 
 lint/make: ## Lint the Makefile with checkmake (config: checkmake.ini)
 	checkmake Makefile
 
+.PHONY: install
 install: d2/install openshell/install
 install: # Install dependencies
 
