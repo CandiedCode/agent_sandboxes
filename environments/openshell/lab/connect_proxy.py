@@ -47,14 +47,22 @@ def handle(client, addr, log_path):
             head += chunk
         line = head.split(b"\r\n", 1)[0].decode("latin-1")
         parts = line.split()
-        record = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "client": addr[0], "request": line}
+        record = {
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "client": addr[0],
+            "request": line,
+        }
         if len(parts) < 2 or parts[0].upper() != "CONNECT":
             record["result"] = "rejected: not CONNECT"
-            client.sendall(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n")
+            client.sendall(
+                b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n"
+            )
             return
         host, _, port = parts[1].rpartition(":")
         try:
-            upstream = socket.create_connection((host.strip("[]"), int(port)), timeout=TIMEOUT)
+            upstream = socket.create_connection(
+                (host.strip("[]"), int(port)), timeout=TIMEOUT
+            )
         except (OSError, ValueError) as e:
             record["result"] = f"upstream failed: {e}"
             client.sendall(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")

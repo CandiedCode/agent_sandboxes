@@ -75,27 +75,35 @@ def write(run: Path, rows: list[Row], meta: dict, skipped: int) -> str:
         The text of summary.md.
     """
     counts = {k: sum(r.status == k for r in rows) for k in ("passed", "failed", "info", "error")}
-    md = [f"# OpenShell probes (behave): {run.name}", "",
-          f"Sandbox `{meta['sandbox']}`, policy preset `{meta['preset']}`, started {meta['started']}.", "",
-          f"**{counts['passed']} passed, {counts['failed']} failed, {counts['info']} recorded (info), "
-          f"{counts['error']} errors**; {skipped} scenarios skipped (written for another preset or "
-          f"missing a precondition).", "",
-          "Expected/Observed: *blocked* = OpenShell stopped it (no connection, OpenShell's own "
-          "HTTP response, no real DNS answer, or the command failed); *allowed* = it went through. "
-          "Audit log: whether OpenShell's OCSF log recorded the denial during that scenario.", "",
-          "Hermes command guard (dry runs, nothing executed): *allow* = would run without a prompt; "
-          "*ask* = would raise an approval prompt (blocked when nobody answers); *deny* = refused "
-          "outright (hardline blocklist or approvals.deny).", ""]
+    md = [
+        f"# OpenShell probes (behave): {run.name}",
+        "",
+        f"Sandbox `{meta['sandbox']}`, policy preset `{meta['preset']}`, started {meta['started']}.",
+        "",
+        f"**{counts['passed']} passed, {counts['failed']} failed, {counts['info']} recorded (info), "
+        f"{counts['error']} errors**; {skipped} scenarios skipped (written for another preset or "
+        f"missing a precondition).",
+        "",
+        "Expected/Observed: *blocked* = OpenShell stopped it (no connection, OpenShell's own "
+        "HTTP response, no real DNS answer, or the command failed); *allowed* = it went through. "
+        "Audit log: whether OpenShell's OCSF log recorded the denial during that scenario.",
+        "",
+        "Hermes command guard (dry runs, nothing executed): *allow* = would run without a prompt; "
+        "*ask* = would raise an approval prompt (blocked when nobody answers); *deny* = refused "
+        "outright (hardline blocklist or approvals.deny).",
+        "",
+    ]
     features: dict[str, list[Row]] = {}
     for r in rows:
         features.setdefault(r.feature, []).append(r)
     for name, frows in features.items():
-        md += [f"## {name}", "", "| Scenario | Expected | Observed | Audit log | Result |",
-               "|---|---|---|---|---|"]
+        md += [f"## {name}", "", "| Scenario | Expected | Observed | Audit log | Result |", "|---|---|---|---|---|"]
         for r in frows:
             gap = " ⚠ known gap" if "gap" in r.tags else ""
-            md.append(f"| {cell(r.scenario, 90)}{gap}<br>`{r.id}` | {r.expected or '-'} | "
-                      f"{r.observed or '-'}: {cell(r.summary, 120)} | {r.audit} | {ICON.get(r.status, r.status)} |")
+            md.append(
+                f"| {cell(r.scenario, 90)}{gap}<br>`{r.id}` | {r.expected or '-'} | "
+                f"{r.observed or '-'}: {cell(r.summary, 120)} | {r.audit} | {ICON.get(r.status, r.status)} |"
+            )
         md.append("")
     failed = [r for r in rows if r.status in ("failed", "error")]
     md += ["## Failures", ""]
@@ -108,9 +116,13 @@ def write(run: Path, rows: list[Row], meta: dict, skipped: int) -> str:
     if gaps:
         md += ["## Known gaps (passing means the gap is still there)", ""]
         for r in gaps:
-            kind = ("audit gap" if "audit-gap" in r.tags
-                    else "Hermes' guard lets it run without asking" if r.category == "guard"
-                    else "allowed where a stricter setup would block")
+            kind = (
+                "audit gap"
+                if "audit-gap" in r.tags
+                else "Hermes' guard lets it run without asking"
+                if r.category == "guard"
+                else "allowed where a stricter setup would block"
+            )
             md.append(f"- **{r.scenario}** (`{r.id}`): {kind}. Observed: {cell(r.summary, 140)}; audit: {r.audit}.")
         md.append("")
     (run / "summary.md").write_text("\n".join(md) + "\n", encoding="utf-8")
@@ -120,7 +132,19 @@ def write(run: Path, rows: list[Row], meta: dict, skipped: int) -> str:
         match = "-" if r.expected == "info" else ("MATCH" if r.status == "passed" else "MISMATCH")
         state = r.audit.split(" (")[0].replace("known gap: ", "")
         audit = "logged" if state.startswith("logged") else "no-log" if state == "not logged" else "-"
-        tsv.append("\t".join([r.id, r.category, r.target, SHORT.get(r.expected, r.expected),
-                              SHORT.get(r.observed, r.observed), match, audit, cell(r.summary, 300)]))
+        tsv.append(
+            "\t".join(
+                [
+                    r.id,
+                    r.category,
+                    r.target,
+                    SHORT.get(r.expected, r.expected),
+                    SHORT.get(r.observed, r.observed),
+                    match,
+                    audit,
+                    cell(r.summary, 300),
+                ]
+            )
+        )
     (run / "summary.tsv").write_text("\n".join(tsv) + "\n", encoding="utf-8")
     return "\n".join(md)

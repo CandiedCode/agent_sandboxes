@@ -50,14 +50,16 @@ def run(script: str, timeout: int = 60) -> Result:
     Returns:
         The exit status and output. A non-zero exit or a timeout is returned, never raised.
     """
-    cmd = ["openshell", "sandbox", "exec", "-n", SANDBOX, "--no-login-shell", "--no-tty",
-           "--", "bash", "-c", script]
+    cmd = ["openshell", "sandbox", "exec", "-n", SANDBOX, "--no-login-shell", "--no-tty", "--", "bash", "-c", script]
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         return Result(p.returncode, p.stdout, p.stderr)
     except subprocess.TimeoutExpired as e:
-        return Result(124, (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or ""),
-                      f"timed out after {timeout}s")
+        return Result(
+            124,
+            (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or ""),
+            f"timed out after {timeout}s",
+        )
 
 
 def dq(s: str) -> str:
@@ -110,7 +112,7 @@ def lib_sh(snippet: str, timeout: int = 120) -> Result:
     Returns:
         The exit status and output.
     """
-    return host(["bash", "-c", f'source {sq(str(OS_DIR / "scripts" / "lib.sh"))}; {snippet}'], timeout)
+    return host(["bash", "-c", f"source {sq(str(OS_DIR / 'scripts' / 'lib.sh'))}; {snippet}"], timeout)
 
 
 def env_get(key: str) -> str:

@@ -35,8 +35,12 @@ def lines_since(start: float) -> list[str]:
         The shorthand lines at or after start, without SSH relay noise.
     """
     since = max(5, int(time.time() - start) + 5)
-    p = subprocess.run(["openshell", "logs", SANDBOX, "--source", "sandbox", "--since", f"{since}s",
-                        "-n", "100000"], capture_output=True, text=True, timeout=60)
+    p = subprocess.run(
+        ["openshell", "logs", SANDBOX, "--source", "sandbox", "--since", f"{since}s", "-n", "100000"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
     out = []
     for line in p.stdout.splitlines():
         if "OCSF" not in line or "ssh relay" in line or "SSH:OPEN" in line:
@@ -90,8 +94,9 @@ def find_denial(lines: list[str], target: str) -> str | None:
             return l
     # L7 denial: the connection to host:port was allowed, then the HTTP request was denied
     # (those lines carry no host), or the denied request's URL names the host.
-    allowed = any(re.search(r"ALLOWED\s+\S+\(\d+\)\s+->\s+(" + "|".join(forms or [re.escape(host)]) + r")\s", l)
-                  for l in lines)
+    allowed = any(
+        re.search(r"ALLOWED\s+\S+\(\d+\)\s+->\s+(" + "|".join(forms or [re.escape(host)]) + r")\s", l) for l in lines
+    )
     for l in denied:
         if re.search(r"\bHTTP:\w+\b", l) and (allowed or f"//{host}" in l):
             return l
@@ -131,7 +136,7 @@ def wait_for_denial(start: float, target: str, timeout: float = 8.0) -> tuple[st
 # carries a sandbox class (network, HTTP, DNS, process), which the gateway itself doesn't log.
 # Not caught: a forged record time-stamped outside the window being checked.
 
-SANDBOX_CLASSES = {1007, 4001, 4002, 4003}          # Process, Network, HTTP, DNS Activity
+SANDBOX_CLASSES = {1007, 4001, 4002, 4003}  # Process, Network, HTTP, DNS Activity
 
 
 @dataclass
@@ -161,8 +166,12 @@ class Recon:
         """
         if self.error:
             return f"recon=error {self.error}\n"
-        out = [f"gateway={self.gateway}", f"loki={self.loki}", f"loki_only={len(self.loki_only)}",
-               f"gateway_only={len(self.gateway_only)}"]
+        out = [
+            f"gateway={self.gateway}",
+            f"loki={self.loki}",
+            f"loki_only={len(self.loki_only)}",
+            f"gateway_only={len(self.gateway_only)}",
+        ]
         out += [f"loki-only: {describe(e)}" for e in self.loki_only[:20]]
         out += [f"gateway-only: {l}" for l in self.gateway_only[:20]]
         return "\n".join(out) + "\n"
@@ -178,17 +187,23 @@ def describe(ev: dict) -> str:
         Service, time, class, disposition, destination, uid and the start of the message.
     """
     dst = ev.get("dst_endpoint") or {}
-    return (f"{ev.get('_service', '?')} time={ev.get('time')} {ev.get('class_name', '?')} "
-            f"{ev.get('disposition') or ev.get('action') or ''} {dst.get('domain') or dst.get('ip') or ''}"
-            f"{':' + str(dst['port']) if dst.get('port') else ''} uid={(ev.get('metadata') or {}).get('uid')} "
-            f"message={str(ev.get('message', ''))[:80]!r}")
+    return (
+        f"{ev.get('_service', '?')} time={ev.get('time')} {ev.get('class_name', '?')} "
+        f"{ev.get('disposition') or ev.get('action') or ''} {dst.get('domain') or dst.get('ip') or ''}"
+        f"{':' + str(dst['port']) if dst.get('port') else ''} uid={(ev.get('metadata') or {}).get('uid')} "
+        f"message={str(ev.get('message', ''))[:80]!r}"
+    )
 
 
 def _gateway_ms(start: float, end: float) -> list[tuple[int, str]]:
     """Return OpenShell's OCSF lines in [start, end] with their times in ms, oldest first."""
     since = max(5, int(time.time() - start) + 5)
-    p = subprocess.run(["openshell", "logs", SANDBOX, "--source", "sandbox", "--since", f"{since}s",
-                        "-n", "100000"], capture_output=True, text=True, timeout=60)
+    p = subprocess.run(
+        ["openshell", "logs", SANDBOX, "--source", "sandbox", "--since", f"{since}s", "-n", "100000"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
     out = []
     for line in p.stdout.splitlines():
         m = MS.match(line)
@@ -204,17 +219,21 @@ def _loki_events(start: float, end: float) -> list[dict]:
     url = os.environ.get("LOKI_URL", "http://127.0.0.1:3100").rstrip("/")
     lo, hi = int((start - 60) * 1e9), int((end + 60) * 1e9)
     rows = []
-    while lo <= hi:                               # pages of 5000 (otel-lgtm's limit), oldest first
-        params = urllib.parse.urlencode({"query": '{service_name=~"openshell.*"}', "limit": 5000,
-                                         "start": lo, "end": hi, "direction": "forward"})
+    while lo <= hi:  # pages of 5000 (otel-lgtm's limit), oldest first
+        params = urllib.parse.urlencode(
+            {"query": '{service_name=~"openshell.*"}', "limit": 5000, "start": lo, "end": hi, "direction": "forward"}
+        )
         with urllib.request.urlopen(f"{url}/loki/api/v1/query_range?{params}", timeout=30) as r:
-            page = [(int(ts), s["stream"].get("service_name", ""), line)
-                    for s in json.load(r)["data"]["result"] for ts, line in s["values"]]
+            page = [
+                (int(ts), s["stream"].get("service_name", ""), line)
+                for s in json.load(r)["data"]["result"]
+                for ts, line in s["values"]
+            ]
         rows += page
         if len(page) < 5000:
             break
         last = max(ts for ts, _, _ in page)
-        lo = last if last > lo else last + 1      # same-ns repeats are dropped by uid below
+        lo = last if last > lo else last + 1  # same-ns repeats are dropped by uid below
     seen, out = set(), []
     for ts, svc, line in sorted(rows):
         try:
@@ -224,7 +243,7 @@ def _loki_events(start: float, end: float) -> list[dict]:
         if not isinstance(ev, dict):
             continue
         uid = (ev.get("metadata") or {}).get("uid") or f"{ts}:{svc}:{line}"
-        if uid in seen:                       # OTLP delivery is at least once
+        if uid in seen:  # OTLP delivery is at least once
             continue
         seen.add(uid)
         ev["_service"] = svc
@@ -263,8 +282,14 @@ def reconcile(start: float, end: float | None = None, settle: float = 20.0) -> R
         for ms, line in gw:
             while j0 < len(lk) and lk[j0]["time"] < ms - 1:
                 j0 += 1
-            j = next((k for k in range(j0, len(lk)) if k not in used and abs(lk[k]["time"] - ms) <= 1
-                      and lk[k]["_service"] == "openshell-supervisor"), None)
+            j = next(
+                (
+                    k
+                    for k in range(j0, len(lk))
+                    if k not in used and abs(lk[k]["time"] - ms) <= 1 and lk[k]["_service"] == "openshell-supervisor"
+                ),
+                None,
+            )
             if j is None:
                 gonly.append(line)
             else:

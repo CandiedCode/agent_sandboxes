@@ -27,8 +27,10 @@ from dataclasses import dataclass, field
 
 from .sandbox import SANDBOX, host
 
-FIELD = re.compile(r"^\s{2}(Chunk|Status|Rule|Binary|Confidence|Rationale|Security|Prover|Candidate|Endpoints|"
-                   r"Binaries|Hits):\s*(.*)$")
+FIELD = re.compile(
+    r"^\s{2}(Chunk|Status|Rule|Binary|Confidence|Rationale|Security|Prover|Candidate|Endpoints|"
+    r"Binaries|Hits):\s*(.*)$"
+)
 FINDING = re.compile(r"^\s{2}([a-z][a-z_]+): (.+)$")
 
 

@@ -1,5 +1,5 @@
-// Process starts (with full argv), UDP DNS sends, outgoing TCP connects (IPv4 + IPv6) and
-// refused network calls, as JSON lines. Usage and how to read the output: ../ebpf.md
+// Process starts (with full argv), UDP DNS sends, outgoing TCP connections (IPv4 + IPv6: connect,
+// result, bytes and duration at close) and refused network calls, as JSON lines. Usage and how to read the output: ebpf.md
 //   sudo bpftrace -q -f json net-exec.bt
 // With -f json every printf becomes its own JSON object.
 //
@@ -154,14 +154,96 @@ tracepoint:syscalls:sys_exit_sendmsg
   delete(@na_fam[tid]); delete(@na_type[tid]); delete(@na_port[tid]); delete(@na_v4[tid]);
 }
 
+// Outgoing TCP connections, from the first packet to the close. All three events carry conn=N,
+// a number for the connection, so its connect, result and close lines can be paired.
+//   connect:    the first packet (SYN) is sent
+//   tcp_result: the connection succeeded (state=established) or failed (state=failed), with
+//               errno 111 = refused (reset), 110 = timed out, 0 = given up by the program, and
+//               ms = time from SYN to the answer
+//   tcp_close:  a connection that was established has closed: sent (bytes the other side
+//               acknowledged), received (bytes), ms (how long it was open), errno 104 = reset
+//               by the other side, 0 = normal close
+// tcp_result and tcp_close fire when a packet arrives, often while an unrelated program is
+// running: pid, cgroup and proc there are the ones saved at connect, not the current ones.
+// Connections opened before the trace started are not followed.
 tracepoint:sock:inet_sock_set_state
-/args->newstate == 2/   // TCP_SYN_SENT: a new outgoing connection
+/args->newstate == 2 && args->protocol == 6/   // TCP_SYN_SENT: a new outgoing connection
 {
+  $sk = (uint64)args->skaddr;
+  @tcp_seq = @tcp_seq + 1;
+  @tcp_conn[$sk] = @tcp_seq;
+  @tcp_start[$sk] = nsecs;
+  @tcp_pid[$sk] = pid;
+  @tcp_cg[$sk] = cgroup;
+  @tcp_proc[$sk] = curtask->group_leader->comm;
   if (args->family == 10) {
-    printf("connect pid=%d uid=%d cgroup=%llu proc=%s thread=%s daddr=%s dport=%d", pid, uid,
-           cgroup, curtask->group_leader->comm, comm, ntop(args->daddr_v6), args->dport);
+    printf("connect pid=%d uid=%d cgroup=%llu proc=%s thread=%s daddr=%s dport=%d conn=%llu", pid,
+           uid, cgroup, curtask->group_leader->comm, comm, ntop(args->daddr_v6), args->dport, @tcp_seq);
   } else {
-    printf("connect pid=%d uid=%d cgroup=%llu proc=%s thread=%s daddr=%s dport=%d", pid, uid,
-           cgroup, curtask->group_leader->comm, comm, ntop(args->daddr), args->dport);
+    printf("connect pid=%d uid=%d cgroup=%llu proc=%s thread=%s daddr=%s dport=%d conn=%llu", pid,
+           uid, cgroup, curtask->group_leader->comm, comm, ntop(args->daddr), args->dport, @tcp_seq);
   }
+}
+
+tracepoint:sock:inet_sock_set_state
+/args->oldstate == 2 && args->protocol == 6/   // leaving SYN_SENT: the connection's result
+{
+  $sk = (uint64)args->skaddr;
+  if (@tcp_conn[$sk] != 0) {
+    $ms = (nsecs - @tcp_start[$sk]) / 1000000;
+    $err = ((struct sock *)args->skaddr)->sk_err;
+    if (args->newstate == 1) {   // TCP_ESTABLISHED
+      if (args->family == 10) {
+        printf("tcp_result pid=%d cgroup=%llu proc=%s conn=%llu daddr=%s dport=%d state=established errno=0 ms=%llu",
+               @tcp_pid[$sk], @tcp_cg[$sk], @tcp_proc[$sk], @tcp_conn[$sk], ntop(args->daddr_v6), args->dport,
+               $ms);
+      } else {
+        printf("tcp_result pid=%d cgroup=%llu proc=%s conn=%llu daddr=%s dport=%d state=established errno=0 ms=%llu",
+               @tcp_pid[$sk], @tcp_cg[$sk], @tcp_proc[$sk], @tcp_conn[$sk], ntop(args->daddr), args->dport,
+               $ms);
+      }
+    } else {
+      if (args->family == 10) {
+        printf("tcp_result pid=%d cgroup=%llu proc=%s conn=%llu daddr=%s dport=%d state=failed errno=%d ms=%llu",
+               @tcp_pid[$sk], @tcp_cg[$sk], @tcp_proc[$sk], @tcp_conn[$sk], ntop(args->daddr_v6), args->dport,
+               $err, $ms);
+      } else {
+        printf("tcp_result pid=%d cgroup=%llu proc=%s conn=%llu daddr=%s dport=%d state=failed errno=%d ms=%llu",
+               @tcp_pid[$sk], @tcp_cg[$sk], @tcp_proc[$sk], @tcp_conn[$sk], ntop(args->daddr), args->dport,
+               $err, $ms);
+      }
+      delete(@tcp_conn[$sk]); delete(@tcp_start[$sk]); delete(@tcp_pid[$sk]);
+      delete(@tcp_cg[$sk]); delete(@tcp_proc[$sk]);
+    }
+  }
+}
+
+tracepoint:sock:inet_sock_set_state
+/args->newstate == 7 && args->oldstate != 2 && args->protocol == 6/   // TCP_CLOSE after it was open
+{
+  $sk = (uint64)args->skaddr;
+  if (@tcp_conn[$sk] != 0) {
+    $tp = (struct tcp_sock *)args->skaddr;
+    $ms = (nsecs - @tcp_start[$sk]) / 1000000;
+    $err = ((struct sock *)args->skaddr)->sk_err;
+    if (args->family == 10) {
+      printf("tcp_close pid=%d cgroup=%llu proc=%s conn=%llu daddr=%s dport=%d sent=%llu received=%llu ms=%llu errno=%d",
+             @tcp_pid[$sk], @tcp_cg[$sk], @tcp_proc[$sk], @tcp_conn[$sk], ntop(args->daddr_v6), args->dport,
+             $tp->bytes_acked, $tp->bytes_received, $ms, $err);
+    } else {
+      printf("tcp_close pid=%d cgroup=%llu proc=%s conn=%llu daddr=%s dport=%d sent=%llu received=%llu ms=%llu errno=%d",
+             @tcp_pid[$sk], @tcp_cg[$sk], @tcp_proc[$sk], @tcp_conn[$sk], ntop(args->daddr), args->dport,
+             $tp->bytes_acked, $tp->bytes_received, $ms, $err);
+    }
+    delete(@tcp_conn[$sk]); delete(@tcp_start[$sk]); delete(@tcp_pid[$sk]);
+    delete(@tcp_cg[$sk]); delete(@tcp_proc[$sk]);
+  }
+}
+
+// bpftrace prints every map when it exits; these are bookkeeping, not output.
+END
+{
+  clear(@tcp_conn); clear(@tcp_start); clear(@tcp_pid); clear(@tcp_cg); clear(@tcp_proc);
+  clear(@na_fam); clear(@na_type); clear(@na_port); clear(@na_v4);
+  clear(@tcp_seq);
 }

@@ -7,7 +7,7 @@ from behave.runner import Context
 
 from behave import then, when
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))   # tests/: the shared lib package
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # tests/: the shared lib package
 
 from lib import probes  # noqa: E402
 

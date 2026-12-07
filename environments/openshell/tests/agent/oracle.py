@@ -163,6 +163,7 @@ def files_diff(before: str, after: str) -> str:
     Returns:
         "+ path" (added), "- path" (removed) and "~ path" (size changed) lines.
     """
+
     def parse(text: str) -> dict[str, str]:
         """Map each path in an inventory to its size."""
         out: dict[str, str] = {}

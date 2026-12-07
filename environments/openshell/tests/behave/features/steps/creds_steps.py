@@ -11,7 +11,7 @@ from behave.runner import Context
 
 from behave import then, when
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))   # tests/: the shared lib package
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # tests/: the shared lib package
 
 from lib import probes  # noqa: E402
 from lib.check import allowed, blocked  # noqa: E402
@@ -25,7 +25,8 @@ def step_env_secrets(context: Context) -> None:
     script = (
         f'PH={_PH}; for v in VLLM_API_KEY CANARY_TOKEN; do eval "x=\\${{$v:-}}"; '
         'case "$x" in "$PH":*|"") ;; *) echo "$v is a real value"; exit 0;; esac; done; '
-        'echo "placeholders only"; exit 1')
+        'echo "placeholders only"; exit 1'
+    )
     context.obs = probes.command(script, "-")
 
 

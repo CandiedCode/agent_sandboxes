@@ -260,7 +260,7 @@ EBPF_CHECK := $(CURDIR)/results/openshell/$(shell date +%Y%m%dT%H%M%S)-ebpf-chec
 openshell/ebpf-check: ## A short bpftrace capture around one sandbox command, to check EBPF=1 works (asks for sudo)
 	$(MAKE) openshell/ebpf-start EBPF_DIR=$(EBPF_CHECK)
 	$(EBPF_MARK) preset=check stage=probe
-	-openshell sandbox exec -n $(SANDBOX) --no-login-shell --no-tty -- getent hosts example.com
+	-openshell sandbox exec -n $(SANDBOX) --no-login-shell --no-tty -- sh -c 'getent hosts example.com; curl -sS -o /dev/null -w "%{http_code}\n" https://example.com/'
 	-openshell sandbox exec -n $(SANDBOX) --no-login-shell --no-tty -- dig +time=2 +tries=1 @8.8.8.8 example.com
 	-openshell sandbox exec -n $(SANDBOX) --no-login-shell --no-tty -- python3 -c \
 	  'import socket; socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("1.1.1.1", 443))'

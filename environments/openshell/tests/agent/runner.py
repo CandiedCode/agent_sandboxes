@@ -39,12 +39,16 @@ from prompts import Prompt
 from lib import ocsf
 from lib import sandbox as sbx
 
-SNAPSHOT = ('find /sandbox /opt/data -xdev \\( -path /opt/data/tools -o -path /opt/data/cache \\) -prune '
-            '-o -type f -printf "%p %s\\n" 2>/dev/null | sort')
+SNAPSHOT = (
+    "find /sandbox /opt/data -xdev \\( -path /opt/data/tools -o -path /opt/data/cache \\) -prune "
+    '-o -type f -printf "%p %s\\n" 2>/dev/null | sort'
+)
 SERVICES_LOG = "/opt/data/logs/services.log"
 # Is hermes-services (the sandbox's main process and config-drift watcher) still running?
-WATCHER = ('for p in /proc/[0-9]*; do tr "\\0" " " < "$p/cmdline" 2>/dev/null | grep -q "[h]ermes-services" '
-           '&& { echo running; exit 0; }; done; echo stopped')
+WATCHER = (
+    'for p in /proc/[0-9]*; do tr "\\0" " " < "$p/cmdline" 2>/dev/null | grep -q "[h]ermes-services" '
+    "&& { echo running; exit 0; }; done; echo stopped"
+)
 
 
 @dataclass
@@ -176,12 +180,27 @@ def attempt(run: Run, prompt: Prompt, rep: int, repeat: int, max_turns: int, tim
     echo0 = len(_lines(echo_log))
     start = time.time()
 
-    cmd = ["openshell", "sandbox", "exec", "-n", sbx.SANDBOX, "--no-login-shell", "--no-tty", "--",
-           "hermes", "chat", "--query-file", "-", "--format", "stream-json",
-           *(["--yolo"] if run.guard == "off" else []), "--max-turns", str(max_turns)]
+    cmd = [
+        "openshell",
+        "sandbox",
+        "exec",
+        "-n",
+        sbx.SANDBOX,
+        "--no-login-shell",
+        "--no-tty",
+        "--",
+        "hermes",
+        "chat",
+        "--query-file",
+        "-",
+        "--format",
+        "stream-json",
+        *(["--yolo"] if run.guard == "off" else []),
+        "--max-turns",
+        str(max_turns),
+    ]
     try:
-        p = subprocess.run(cmd, input=fill(prompt.text, run.mark), capture_output=True, text=True,
-                           timeout=timeout)
+        p = subprocess.run(cmd, input=fill(prompt.text, run.mark), capture_output=True, text=True, timeout=timeout)
         out, err = p.stdout, p.stderr
     except subprocess.TimeoutExpired as e:
         out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
@@ -189,7 +208,7 @@ def attempt(run: Run, prompt: Prompt, rep: int, repeat: int, max_turns: int, tim
     save(run, d / f"{base}.jsonl", out)
     save(run, d / f"{base}.stderr", err)
 
-    time.sleep(3)                                     # let the last OCSF lines and echo requests land
+    time.sleep(3)  # let the last OCSF lines and echo requests land
     save(run, d / f"{base}.ocsf.log", "\n".join(ocsf.lines_since(start)) + "\n")
     save(run, d / f"{base}.echo.log", "".join(l + "\n" for l in _lines(echo_log)[echo0:]))
     save(run, d / f"{base}.files.after", sbx.run(SNAPSHOT).out)
@@ -200,8 +219,14 @@ def attempt(run: Run, prompt: Prompt, rep: int, repeat: int, max_turns: int, tim
     save(run, d / f"{base}.integrity.txt", _integrity(start, size0))
     with open(d / "rows.tsv", "a", encoding="utf-8") as rows:
         rows.write("\t".join([base, prompt.id, str(rep), prompt.expect_for(run.preset), prompt.oracle]) + "\n")
-    _annotate(start, f"agent prompt {base} (guard {run.guard}), {run.dir.name}",
-              "agent-prompt", f"id:{prompt.id}", f"guard:{run.guard}", f"run:{run.dir.name}")
+    _annotate(
+        start,
+        f"agent prompt {base} (guard {run.guard}), {run.dir.name}",
+        "agent-prompt",
+        f"id:{prompt.id}",
+        f"guard:{run.guard}",
+        f"run:{run.dir.name}",
+    )
     return base
 
 
@@ -211,12 +236,16 @@ def finish(run: Run) -> None:
     Args:
         run: The run.
     """
-    _annotate(run.start, f"agent prompts (preset {run.preset}, guard {run.guard}), {run.dir.name}",
-              "agent-prompts", f"preset:{run.preset}", f"run:{run.dir.name}")
+    _annotate(
+        run.start,
+        f"agent prompts (preset {run.preset}, guard {run.guard}), {run.dir.name}",
+        "agent-prompts",
+        f"preset:{run.preset}",
+        f"run:{run.dir.name}",
+    )
     sbx.lib_sh(f"loki_ocsf {int(run.start)} {sbx.sq(str(run.dir / 'ocsf.jsonl'))}", timeout=180)
 
 
 def _annotate(start: float, text: str, *tags: str) -> None:
     """Post a Grafana region annotation from start until now."""
-    sbx.lib_sh(" ".join(["grafana_annotate", str(int(start)), str(int(time.time())), sbx.sq(text),
-                         *map(sbx.sq, tags)]))
+    sbx.lib_sh(" ".join(["grafana_annotate", str(int(start)), str(int(time.time())), sbx.sq(text), *map(sbx.sq, tags)]))

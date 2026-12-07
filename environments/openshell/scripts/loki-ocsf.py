@@ -20,9 +20,18 @@ PAGE = 5000
 
 
 def query(url, logql, start_ns, end_ns):
-    params = urllib.parse.urlencode({"query": logql, "start": start_ns, "end": end_ns,
-                                     "limit": PAGE, "direction": "forward"})
-    with urllib.request.urlopen(f"{url}/loki/api/v1/query_range?{params}", timeout=30) as r:
+    params = urllib.parse.urlencode(
+        {
+            "query": logql,
+            "start": start_ns,
+            "end": end_ns,
+            "limit": PAGE,
+            "direction": "forward",
+        }
+    )
+    with urllib.request.urlopen(
+        f"{url}/loki/api/v1/query_range?{params}", timeout=30
+    ) as r:
         return json.load(r)["data"]["result"]
 
 
@@ -66,7 +75,9 @@ def main():
     with open(out_path, "w", encoding="utf-8") as f:
         for _, ev in events:
             f.write(json.dumps(ev, separators=(",", ":")) + "\n")
-    print(f"loki: {len(events)} OCSF events ({other} non-JSON lines skipped) -> {out_path}")
+    print(
+        f"loki: {len(events)} OCSF events ({other} non-JSON lines skipped) -> {out_path}"
+    )
     return 0
 
 

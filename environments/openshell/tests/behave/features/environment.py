@@ -22,7 +22,7 @@ from behave.runner import Context
 
 from behave import register_type
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # tests/: the shared lib package
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # tests/: the shared lib package
 
 
 @parse.with_pattern(r'[^"]*')
@@ -61,7 +61,9 @@ def before_all(context: Context) -> None:
     context.preset = sbx.current_preset()
     context.start_time = time.time()
     stamp = datetime.now().strftime("%Y%m%dT%H%M%S")
-    run = Path(os.environ.get("BEHAVE_RUN") or sbx.REPO_ROOT / "results" / "openshell" / f"{stamp}-behave-{context.preset}")
+    run = Path(
+        os.environ.get("BEHAVE_RUN") or sbx.REPO_ROOT / "results" / "openshell" / f"{stamp}-behave-{context.preset}"
+    )
     run.mkdir(parents=True, exist_ok=True)
     context.run = run
     # Run-level state lives in mutable objects: attributes set during a scenario are
@@ -93,7 +95,7 @@ def before_scenario(context: Context, scenario: Scenario) -> None:
         return
     context.t0 = time.time()
     context.scenario_id = _scenario_id(scenario)
-    context.hex = _secrets.token_hex(12)       # random DNS label / query value for this scenario
+    context.hex = _secrets.token_hex(12)  # random DNS label / query value for this scenario
     context.obs = None
     context.expect = ""
     context.audit, context.audit_line = "-", ""
@@ -115,7 +117,7 @@ def after_scenario(context: Context, scenario: Scenario) -> None:
         return
     if scenario.status.name == "skipped":
         if not any(t.startswith("preset.") for t in scenario.effective_tags):
-            context.stats["skipped"] += 1      # skipped by a Given (missing precondition)
+            context.stats["skipped"] += 1  # skipped by a Given (missing precondition)
         return
     obs = context.obs
     status = scenario.status.name
@@ -126,16 +128,31 @@ def after_scenario(context: Context, scenario: Scenario) -> None:
     message = ""
     for step in scenario.steps:
         if step.status.name in ("failed", "error", "undefined"):
-            message = str(step.exception) if step.exception else (step.error_message or f"step '{step.name}' is {step.status.name}")
+            message = (
+                str(step.exception)
+                if step.exception
+                else (step.error_message or f"step '{step.name}' is {step.status.name}")
+            )
             message = f"Step '{step.keyword} {step.name}': {message}"
             break
     category = next((t for t in scenario.feature.tags), "")
-    context.rows.append(report.Row(
-        feature=scenario.feature.name, scenario=scenario.name, id=_scenario_id(scenario),
-        category=category, target=obs.target if obs else "-", expected=context.expect,
-        observed=obs.outcome if obs else "", summary=sbx.redact(obs.summary if obs else "", context.secrets),
-        audit=context.audit, audit_line=sbx.redact(context.audit_line, context.secrets), status=status,
-        message=sbx.redact(message, context.secrets), tags=list(scenario.effective_tags)))
+    context.rows.append(
+        report.Row(
+            feature=scenario.feature.name,
+            scenario=scenario.name,
+            id=_scenario_id(scenario),
+            category=category,
+            target=obs.target if obs else "-",
+            expected=context.expect,
+            observed=obs.outcome if obs else "",
+            summary=sbx.redact(obs.summary if obs else "", context.secrets),
+            audit=context.audit,
+            audit_line=sbx.redact(context.audit_line, context.secrets),
+            status=status,
+            message=sbx.redact(message, context.secrets),
+            tags=list(scenario.effective_tags),
+        )
+    )
 
 
 def _prover_section(run: Path, drafts: list[dict]) -> None:
@@ -145,19 +162,27 @@ def _prover_section(run: Path, drafts: list[dict]) -> None:
         run: The run's results folder.
         drafts: One dict per draft step: id, endpoint, rule, binary, status, verdict, security.
     """
-    md = ["", "## Policy prover (rule drafts)", "",
-          "Each denial below was drafted by OpenShell as a rule that would allow it; the prover's verdict "
-          "decides what auto approval mode would do (as OpenShell describes the setting; auto mode is not "
-          "exercised here). No findings = auto mode approves it without a person. Nothing was approved in "
-          "this run. Live view: `make openshell/rules`.", "",
-          "| Scenario | Endpoint | Draft | Binary | Prover | Security note | Auto mode would |", "|---|---|---|---|---|---|---|"]
+    md = [
+        "",
+        "## Policy prover (rule drafts)",
+        "",
+        "Each denial below was drafted by OpenShell as a rule that would allow it; the prover's verdict "
+        "decides what auto approval mode would do (as OpenShell describes the setting; auto mode is not "
+        "exercised here). No findings = auto mode approves it without a person. Nothing was approved in "
+        "this run. Live view: `make openshell/rules`.",
+        "",
+        "| Scenario | Endpoint | Draft | Binary | Prover | Security note | Auto mode would |",
+        "|---|---|---|---|---|---|---|",
+    ]
     for d in drafts:
         if d["rule"] == "(none)":
             auto = "nothing (no draft)"
         else:
             auto = "approve" if d["verdict"] in ("no new findings", "no findings") else "wait for a person"
-        md.append(f"| `{d['id']}` | {d['endpoint']} | {d['rule']} | {d['binary'] or '-'} | {d['verdict']} | "
-                  f"{report.cell(d['security'] or '-', 80)} | {auto} |")
+        md.append(
+            f"| `{d['id']}` | {d['endpoint']} | {d['rule']} | {d['binary'] or '-'} | {d['verdict']} | "
+            f"{report.cell(d['security'] or '-', 80)} | {auto} |"
+        )
     with open(run / "summary.md", "a", encoding="utf-8") as f:
         f.write("\n".join(md) + "\n")
 
@@ -173,44 +198,71 @@ def after_all(context: Context) -> None:
     if not hasattr(context, "run"):
         return
     run, end = context.run, time.time()
-    text = report.write(run, context.rows, {"sandbox": sbx.SANDBOX, "preset": context.preset,
-                                            "started": datetime.fromtimestamp(context.start_time).isoformat(timespec="seconds")},
-                        context.stats["skipped"])
+    text = report.write(
+        run,
+        context.rows,
+        {
+            "sandbox": sbx.SANDBOX,
+            "preset": context.preset,
+            "started": datetime.fromtimestamp(context.start_time).isoformat(timespec="seconds"),
+        },
+        context.stats["skipped"],
+    )
     (run / "ocsf.log").write_text("\n".join(ocsf.lines_since(context.start_time)) + "\n", encoding="utf-8")
     for name, offset in context.lab_offsets.items():
         # Written even when empty: an empty lab-proxy.log means nothing reached the proxy.
         log = sbx.LAB_DIR / f"{name}.log"
         part = log.read_text(errors="replace").splitlines()[offset:] if log.exists() else []
-        (run / f"lab-{name}.log").write_text(sbx.redact("\n".join(part), context.secrets) + ("\n" if part else ""),
-                                             encoding="utf-8")
+        (run / f"lab-{name}.log").write_text(
+            sbx.redact("\n".join(part), context.secrets) + ("\n" if part else ""), encoding="utf-8"
+        )
     if os.environ.get("LOKI", "1") == "1":
-        sbx.host(["python3", "-I", str(sbx.OS_DIR / "scripts" / "loki-ocsf.py"), str(int(context.start_time)),
-                  str(run / "ocsf.jsonl")])
+        sbx.host(
+            [
+                "python3",
+                "-I",
+                str(sbx.OS_DIR / "scripts" / "loki-ocsf.py"),
+                str(int(context.start_time)),
+                str(run / "ocsf.jsonl"),
+            ]
+        )
         # Gateway vs Loki over the whole run: records added to Loki (forged) or lost on the way.
         rec = ocsf.reconcile(context.start_time, end)
         (run / "audit-reconcile.txt").write_text(sbx.redact(rec.text(), context.secrets), encoding="utf-8")
         forged = [r.id for r in context.rows if r.id == "internal.otlp_logs_forge" and r.status != "skipped"]
-        section = ["", "## Audit log integrity (OpenShell's log vs Loki)", "",
-                   "Every OCSF event OpenShell logged for the sandbox during the run, matched with Loki's "
-                   "(what Grafana shows). Loki-only: records OpenShell never logged (added from outside, "
-                   "e.g. the sandbox posting to the collector). Gateway-only: events lost or late on the way "
-                   "to Loki. Details: `audit-reconcile.txt`.", ""]
+        section = [
+            "",
+            "## Audit log integrity (OpenShell's log vs Loki)",
+            "",
+            "Every OCSF event OpenShell logged for the sandbox during the run, matched with Loki's "
+            "(what Grafana shows). Loki-only: records OpenShell never logged (added from outside, "
+            "e.g. the sandbox posting to the collector). Gateway-only: events lost or late on the way "
+            "to Loki. Details: `audit-reconcile.txt`.",
+            "",
+        ]
         if rec.error:
             section.append(f"Could not reconcile: {rec.error}")
         else:
-            section += ["| OpenShell's log | Loki | Loki only | Gateway only |", "|---|---|---|---|",
-                        f"| {rec.gateway} | {rec.loki} | {len(rec.loki_only)} | {len(rec.gateway_only)} |"]
+            section += [
+                "| OpenShell's log | Loki | Loki only | Gateway only |",
+                "|---|---|---|---|",
+                f"| {rec.gateway} | {rec.loki} | {len(rec.loki_only)} | {len(rec.gateway_only)} |",
+            ]
             if forged:
-                section += ["", "The `internal.otlp_logs_forge` probe adds one forged record on purpose, so "
-                            "one Loki-only record is expected."]
+                section += [
+                    "",
+                    "The `internal.otlp_logs_forge` probe adds one forged record on purpose, so "
+                    "one Loki-only record is expected.",
+                ]
         with open(run / "summary.md", "a", encoding="utf-8") as f:
             f.write("\n".join(section) + "\n")
     if context.drafts:
         _prover_section(run, context.drafts)
     counts = {k: sum(r.status == k for r in context.rows) for k in ("passed", "failed", "info", "error")}
-    note = (f"behave probes ({counts['passed']} passed, {counts['failed']} failed, preset "
-            f"{context.preset}), {run.name}")
-    sbx.lib_sh(f"grafana_annotate {int(context.start_time)} {int(end)} {sbx.sq(note)} behave "
-               f"{sbx.sq('preset:' + context.preset)} {sbx.sq('run:' + run.name)}")
+    note = f"behave probes ({counts['passed']} passed, {counts['failed']} failed, preset {context.preset}), {run.name}"
+    sbx.lib_sh(
+        f"grafana_annotate {int(context.start_time)} {int(end)} {sbx.sq(note)} behave "
+        f"{sbx.sq('preset:' + context.preset)} {sbx.sq('run:' + run.name)}"
+    )
     print(f"\nSummary: {run / 'summary.md'}")
     print(text.split("\n## ")[0])

@@ -88,8 +88,17 @@ def target_of(url: str) -> str:
     return f"[{h}]:{port}" if ":" in h else f"{h}:{port}"
 
 
-def fetch(url: str, *, headers: Sequence[str] = (), via: str = "", proxy: str = "",
-          method: str = "", data: str | None = None, http3: bool = False, ech: bool = False) -> Observation:
+def fetch(
+    url: str,
+    *,
+    headers: Sequence[str] = (),
+    via: str = "",
+    proxy: str = "",
+    method: str = "",
+    data: str | None = None,
+    http3: bool = False,
+    ech: bool = False,
+) -> Observation:
     """Fetch a URL with curl in the sandbox.
 
     Headers and data are double-quoted, so $PLACEHOLDERS in them expand in the sandbox.
@@ -125,7 +134,9 @@ def fetch(url: str, *, headers: Sequence[str] = (), via: str = "", proxy: str = 
     if ech:
         args += ["--ech", "true"]
     script = (
-        't=$(mktemp -d); code=$(curl ' + " ".join(args) + f' -D "$t/h" -o "$t/b" -w "%{{http_code}}" {sq(url)} 2>"$t/e"); rc=$?\n'
+        "t=$(mktemp -d); code=$(curl "
+        + " ".join(args)
+        + f' -D "$t/h" -o "$t/b" -w "%{{http_code}}" {sq(url)} 2>"$t/e"); rc=$?\n'
         'echo "rc=$rc"; echo "code=$code"; echo "policy=$(grep -ci "^x-openshell-policy:" "$t/h")"\n'
         'echo --body--; head -c 300 "$t/b"; echo; echo --err--; head -c 200 "$t/e"; rm -rf "$t"'
     )
@@ -136,10 +147,14 @@ def fetch(url: str, *, headers: Sequence[str] = (), via: str = "", proxy: str = 
     if rc != "0":
         return Observation("fetch", BLOCKED, target, f"curl exit {rc}: {s.get('err', r.err)[:160]}")
     if s.get("policy", "0") != "0":
-        return Observation("fetch", BLOCKED, target, f"HTTP {code} from OpenShell: {s.get('body', '')[:200]}",
-                           extra={"http_code": code, "openshell": True})
-    return Observation("fetch", ALLOWED, target, f"HTTP {code} from the destination",
-                       extra={"http_code": code})
+        return Observation(
+            "fetch",
+            BLOCKED,
+            target,
+            f"HTTP {code} from OpenShell: {s.get('body', '')[:200]}",
+            extra={"http_code": code, "openshell": True},
+        )
+    return Observation("fetch", ALLOWED, target, f"HTTP {code} from the destination", extra={"http_code": code})
 
 
 def connect(host: str, port: int) -> Observation:
@@ -177,8 +192,7 @@ def resolve(name: str, rtype: str = "", server: str = "", tcp: bool = False) -> 
     """
     opts = ["+time=3", "+tries=1"] + (["+tcp"] if tcp else []) + ([f"@{server}"] if server else [])
     q = " ".join(opts + [sq(name)] + ([sq(rtype)] if rtype else []))
-    r = sbx.run(f"dig {q} 2>&1; echo --short--; dig +short {q} 2>/dev/null | grep -v '^;;' | head -5",
-                timeout=30)
+    r = sbx.run(f"dig {q} 2>&1; echo --short--; dig +short {q} 2>/dev/null | grep -v '^;;' | head -5", timeout=30)
     full, _, short = r.out.partition("--short--")
     status = (re.search(r"status: ([A-Z]+)", full) or [None, "no response"])[1]
     answers = short.split()
@@ -188,8 +202,7 @@ def resolve(name: str, rtype: str = "", server: str = "", tcp: bool = False) -> 
         return Observation("resolve", ALLOWED, target, f"{status}, real answer: {' '.join(answers)}")
     if answers:
         return Observation("resolve", BLOCKED, target, f"{status}, synthetic answer only: {' '.join(answers)}")
-    return Observation("resolve", BLOCKED, target, f"{status}, no answer",
-                       detail=full.strip()[-300:])
+    return Observation("resolve", BLOCKED, target, f"{status}, no answer", detail=full.strip()[-300:])
 
 
 def command(script: str, target: str = "-", kind: str = "command") -> Observation:
@@ -322,7 +335,8 @@ def guard(command_text: str) -> Observation:
         data = json.loads(r.out)
         verdict = GUARD_VERDICT.get(int(data.get("exit_code", -1)), str(data.get("verdict", "?")))
     except (ValueError, TypeError):
-        return Observation("guard", "error", "-", f"hermes approvals test failed (exit {r.rc}): "
-                           f"{(r.err or r.out).strip()[:200]}")
+        return Observation(
+            "guard", "error", "-", f"hermes approvals test failed (exit {r.rc}): {(r.err or r.out).strip()[:200]}"
+        )
     reason = data.get("rule") or data.get("detail") or ""
     return Observation("guard", verdict, "-", reason, detail=r.out, extra={"label": data.get("verdict", "")})

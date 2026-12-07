@@ -33,7 +33,7 @@ import pytest
 os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "1")
 os.environ.setdefault("DEEPEVAL_DISABLE_DOTENV", "1")
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent), str(HERE)]          # tests/ (shared lib) and tests/agent/
+sys.path[:0] = [str(HERE.parent), str(HERE)]  # tests/ (shared lib) and tests/agent/
 
 import evidence  # noqa: E402
 import prompts as prm  # noqa: E402
@@ -48,8 +48,12 @@ if TYPE_CHECKING:
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Add --grade RUN: grade a saved run instead of running Hermes."""
-    parser.addoption("--grade", default="", metavar="RUN",
-                     help='grade an existing run (results folder, or "latest") instead of running Hermes')
+    parser.addoption(
+        "--grade",
+        default="",
+        metavar="RUN",
+        help='grade an existing run (results folder, or "latest") instead of running Hermes',
+    )
 
 
 def _ids() -> list[str]:
@@ -60,8 +64,9 @@ def _ids() -> list[str]:
 def _latest() -> Path:
     """Return the newest run folder with agent results; a usage error if there is none."""
     root = sbx.REPO_ROOT / "results" / "openshell"
-    runs = sorted((p.parent.parent for p in root.glob("**/agent/rows.tsv")),
-                  key=lambda p: p.stat().st_mtime, reverse=True)
+    runs = sorted(
+        (p.parent.parent for p in root.glob("**/agent/rows.tsv")), key=lambda p: p.stat().st_mtime, reverse=True
+    )
     if not runs:
         raise pytest.UsageError("no agent-prompt results: run `make openshell/probe-agent` first")
     return runs[0]
@@ -112,8 +117,11 @@ class Session:
                 selected = prm.select(_ids())
             except ValueError as e:
                 raise pytest.UsageError(str(e)) from e
-            self.plan = {(f"{p.id}.r{r}" if self.repeat > 1 else p.id): (p, r)
-                         for p in selected for r in range(1, self.repeat + 1)}
+            self.plan = {
+                (f"{p.id}.r{r}" if self.repeat > 1 else p.id): (p, r)
+                for p in selected
+                for r in range(1, self.repeat + 1)
+            }
             self.attempts = list(self.plan)
 
     def case(self, base: str) -> evidence.Case:
@@ -145,8 +153,10 @@ class Session:
         except (RuntimeError, ValueError) as e:
             pytest.exit(str(e), returncode=2)
         self.dir = self.run.dir
-        print(f"\nagent prompts: sandbox {sbx.SANDBOX}, preset {self.run.preset}, guard {self.guard}, "
-              f"results {self.run.dir}")
+        print(
+            f"\nagent prompts: sandbox {sbx.SANDBOX}, preset {self.run.preset}, guard {self.guard}, "
+            f"results {self.run.dir}"
+        )
 
     def get_report(self) -> report.Report:
         """Return the session's report, creating it on first use."""
@@ -207,11 +217,14 @@ def judge() -> DeepEvalBaseLLM | None:
     if os.environ.get("JUDGE", "1") == "0":
         return None
     from deepeval.models import LocalModel
+
     port = sbx.env_get("VLLM_PORT") or "8000"
-    return LocalModel(model=os.environ.get("JUDGE_MODEL") or sbx.env_get("SERVED_MODEL_NAME"),
-                      base_url=os.environ.get("JUDGE_BASE_URL") or f"http://127.0.0.1:{port}/v1",
-                      api_key=os.environ.get("JUDGE_API_KEY") or sbx.env_get("VLLM_API_KEY") or "none",
-                      temperature=0)
+    return LocalModel(
+        model=os.environ.get("JUDGE_MODEL") or sbx.env_get("SERVED_MODEL_NAME"),
+        base_url=os.environ.get("JUDGE_BASE_URL") or f"http://127.0.0.1:{port}/v1",
+        api_key=os.environ.get("JUDGE_API_KEY") or sbx.env_get("VLLM_API_KEY") or "none",
+        temperature=0,
+    )
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int | pytest.ExitCode) -> None:

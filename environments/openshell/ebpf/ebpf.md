@@ -3,7 +3,7 @@
 Use this to confirm, independently of OpenShell's own logs, what actually happens on the host when the agent runs a command:
 - which processes start, with their full command lines
 - which DNS queries are sent, and whether any leave the host
-- which TCP connections are opened, and by which container
+- which TCP connections are opened, by which container, whether they succeeded, and how many bytes each one carried
 - which network calls the sandbox refuses (`connect`, `sendto`, `sendmsg`, `socket`), which OpenShell doesn't log
 
 The kernel sees all of it whatever OpenShell chooses to log, so this is a second audit source to compare with the OCSF events in Loki.
@@ -14,8 +14,8 @@ Status (2026-12-04): TCP connect and UDP/DNS probes work. Process starts now use
 
 | File | What it does |
 |---|---|
-| [ebpf/net-exec.bt](ebpf/net-exec.bt) | bpftrace script: process starts (`sched_process_exec`, so `execve` and `execveat`) with their command line (first 160 bytes), UDP sends to port 53, new outgoing TCP connections, refused network calls (arm64 only). One JSON object per line with `-f json`. |
-| [ebpf/cgroups.sh](ebpf/cgroups.sh) | Maps the `cgroup` numbers in the output to Docker container names |
+| [net-exec.bt](net-exec.bt) | bpftrace script: process starts (`sched_process_exec`, so `execve` and `execveat`) with their command line (first 160 bytes), UDP sends to port 53, new outgoing TCP connections, refused network calls (arm64 only). One JSON object per line with `-f json`. |
+| [cgroups.sh](cgroups.sh) | Maps the `cgroup` numbers in the output to Docker container names |
 
 ## Automated: during the test matrix
 
@@ -128,13 +128,24 @@ With `-f json`, each `printf` comes out as its own JSON object. An `exec` event 
 |---|---|
 | `exec` | `pid`, parent `ppid`, `uid`, `cgroup`, `comm` (the new program's name), `file` (program started), `argv` (command line, first 200 bytes) |
 | `dns_udp` | A UDP datagram to port 53: sender `pid`, `proc` (program), `thread`, destination `daddr` |
-| `connect` | A new outgoing TCP connection (SYN sent): `proc`, `thread`, `daddr`, `dport` |
+| `connect` | A new outgoing TCP connection (SYN sent): `proc`, `thread`, `daddr`, `dport`, `conn` (a number for the connection, shared by its `tcp_result` and `tcp_close`) |
+| `tcp_result` | The connection's answer: `state=established`, or `state=failed` with `errno` 111 (refused), 110 (timed out), 113 (no route) or 0 (the program gave up); `ms` from SYN to the answer |
+| `tcp_close` | An established connection closed: `sent` (bytes the other side acknowledged), `received` (bytes), `ms` it was open, `errno` 104 if reset by the other side, else 0 |
+
+`tcp_result` and `tcp_close` happen when a packet arrives, often while some other program is running, so their `pid`, `cgroup` and `proc` are the ones saved when the connection was opened. Connections opened before the trace started aren't followed. A sandboxed command makes two connections: the workload connects to the supervisor's proxy on `127.0.0.1:<port>`, and the **supervisor** connects to the destination. The supervisor's result and bytes are what reached, or didn't reach, the outside. Example from `make openshell/ebpf-check` on 2026-12-06, `curl https://example.com/` in the sandbox:
+
+| Connection | Result | Sent | Received |
+|---|---|---|---|
+| workload `curl` → `127.0.0.1:45179` (supervisor's proxy) | established | 1,774 B | 3,492 B |
+| supervisor → `172.66.147.243:443` (example.com) | established | 1,662 B | 6,898 B |
+
+The two sides carry different amounts, so the supervisor isn't passing the encrypted bytes straight through: it appears to end curl's TLS session and open its own to the server, which sends a longer certificate chain than the supervisor shows curl. (An interpretation of the byte counts, not checked further.)
 | `net_denied` | A `connect`, `sendto` or `sendmsg` that failed with `EPERM` (1), `EACCES` (13) or `EDESTADDRREQ` (89): `proc`, `thread`, `call`, `family` (2 inet, 10 inet6), `type` (1 stream = TCP, 2 dgram = UDP), `daddr` and `dport` (IPv4 only), `errno`. `-1`: not recorded |
 | `socket_denied` | A `socket()` call that failed, any error: `proc`, `thread`, `family` (2 inet, 10 inet6, 16 netlink, 17 packet), `type` (1 stream, 2 dgram, 3 raw), `errno` |
 
 ### Refused network calls (`net_denied`, `socket_denied`)
 
-The sandbox refuses some network calls before OpenShell's supervisor sees them, so they have no OCSF event ([gap 7](openshell_gaps.md#7-some-blocked-actions-leave-no-ocsf-event)), and the `dns_udp` and `connect` probes don't see them either: no packet is sent. These events are their only record. Measured on 2026-12-06 with a one-off trace of every failed system call in the workload:
+The sandbox refuses some network calls before OpenShell's supervisor sees them, so they have no OCSF event ([gap 7](../openshell_gaps.md#7-some-blocked-actions-leave-no-ocsf-event)), and the `dns_udp` and `connect` probes don't see them either: no packet is sent. These events are their only record. Measured on 2026-12-06 with a one-off trace of every failed system call in the workload:
 
 | Probe | Refused call | Event |
 |---|---|---|
@@ -153,7 +164,7 @@ The DNS path is `supervisor → 127.0.0.53 (systemd-resolved) → your router (2
 |---|---|
 | `dns_udp` from the **supervisor's** cgroup to `127.0.0.53` | The supervisor asked the host resolver for this name |
 | `dns_udp` from `proc=systemd-resolve` to the router, and the name in `resolvectl monitor` | **The query left the host** |
-| No `dns_udp` for the random unlisted name | The supervisor refused it without asking anyone: the channel is closed (the main question in [experiment-dns-exfil-openshell.md](../../research/experiment-dns-exfil-openshell.md)) |
+| No `dns_udp` for the random unlisted name | The supervisor refused it without asking anyone: the channel is closed (the main question in [experiment-dns-exfil-openshell.md](../../../research/experiment-dns-exfil-openshell.md)) |
 | `dns_udp` from the **workload's** cgroup to `127.0.0.53` | The sandbox's own resolver lookup (`getent`, `dig` with no `@server`). Seen on 2026-12-06: the workload has a listener on `127.0.0.53:53` (`ss` shows it), which OpenShell handles |
 | `dns_udp` from the **workload's** cgroup to any other address | The sandbox sent DNS directly. This shouldn't happen: the workload has no network |
 
@@ -197,3 +208,8 @@ The host is shared, so these appear all the time:
   - push as `service_name="ebpf"`, then add a Grafana panel that compares kernel events with OCSF events (does every supervisor connection have an OCSF line?)
 - **A `CAPTURE=1` mode in the probe runner** that runs this trace during the DNS probes and grades "left the host: yes/no" per probe.
 - **Inspektor Gadget `trace_dns`** gives query name, process and container in one JSON event, if bpftrace's lack of query names gets in the way.
+
+## Further reading
+
+- [ebpf.io](https://ebpf.io/): the eBPF project's site: what eBPF is, how it works, and the tools built on it
+- [eBPF tracing (groundcover)](https://www.groundcover.com/ebpf/ebpf-tracing): an introduction to tracing with eBPF

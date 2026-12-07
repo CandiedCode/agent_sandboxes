@@ -50,7 +50,7 @@ def redact(text, subs):
         text = text.replace(value, token)
         for n in range(len(value) - 1, 5, -1):
             if text.endswith(value[:n]):
-                text = text[: -n] + token
+                text = text[:-n] + token
                 break
     return text
 
@@ -60,7 +60,11 @@ def containers(matrix, sandbox):
     out = {}
     for line in (matrix / "ebpf-cgroups.txt").read_text().splitlines():
         cg, _, name = line.partition(" ")
-        if f"--{sandbox}-" in name or name.startswith(f"openshell-{sandbox}") or name.endswith(f"-{sandbox}"):
+        if (
+            f"--{sandbox}-" in name
+            or name.startswith(f"openshell-{sandbox}")
+            or name.endswith(f"-{sandbox}")
+        ):
             out[cg] = "supervisor" if name.endswith("-supervisor") else "workload"
     return out
 
@@ -69,7 +73,7 @@ def events(raw):
     """Parsed events from bpftrace's JSON lines. An exec is two lines, "exec pid=N ..." then
     "argv pid=N argv=..." (arguments separated by \\x00), paired here by pid: another CPU's
     event can come between them."""
-    pending = {}                           # pid -> exec still waiting for its argv line
+    pending = {}  # pid -> exec still waiting for its argv line
     lost = 0
     for line in raw.read_text(errors="replace").splitlines():
         try:
@@ -91,18 +95,25 @@ def events(raw):
             continue
         ev = {"event": text.split(" ", 1)[0], **dict(KV.findall(text))}
         if ev["event"] == "exec":
-            if ev.get("pid") in pending:     # the same pid started another program first
+            if ev.get("pid") in pending:  # the same pid started another program first
                 yield pending.pop(ev["pid"])
             pending[ev.get("pid")] = ev
         else:
             yield ev
-    yield from pending.values()            # execs whose argv line never came
+    yield from pending.values()  # execs whose argv line never came
     if lost:
         yield {"event": "lost", "count": lost}
 
 
-DENIED = ("socket_denied", "net_denied")   # refused socket() / connect, sendto, sendmsg
-FAMILIES = {"1": "unix", "2": "inet", "10": "inet6", "16": "netlink", "17": "packet", "-1": "?"}
+DENIED = ("socket_denied", "net_denied")  # refused socket() / connect, sendto, sendmsg
+FAMILIES = {
+    "1": "unix",
+    "2": "inet",
+    "10": "inet6",
+    "16": "netlink",
+    "17": "packet",
+    "-1": "?",
+}
 TYPES = {"1": "stream", "2": "dgram", "3": "raw", "5": "seqpacket", "-1": "?"}
 
 
@@ -110,6 +121,35 @@ def sock_kind(ev):
     """A socket_denied or net_denied event's family/type as names, e.g. "inet/dgram" (UDP over IPv4)."""
     fam, typ = ev.get("family", "?"), ev.get("type", "?")
     return f"{FAMILIES.get(fam, fam)}/{TYPES.get(typ, typ)}"
+
+
+TCP_ERRNO = {
+    "0": "given up",
+    "104": "reset",
+    "110": "timed out",
+    "111": "refused",
+    "113": "no route",
+}
+
+
+def tcp_outcome(ev):
+    """A tcp_result event as words: "established", or "failed (refused)" and the like."""
+    if ev.get("state") == "established":
+        return "established"
+    err = ev.get("errno", "?")
+    return f"failed ({TCP_ERRNO.get(err, 'errno ' + err)})"
+
+
+def tcp_data(es):
+    """Closed TCP connections per container and destination: count, bytes sent and received."""
+    out = defaultdict(lambda: [0, 0, 0])
+    for e in es:
+        if e["event"] == "tcp_close":
+            t = out[f"{e['container']} -> {dest(e)}"]
+            t[0] += 1
+            t[1] += int(e.get("sent", 0))
+            t[2] += int(e.get("received", 0))
+    return sorted(out.items(), key=lambda kv: -(kv[1][1] + kv[1][2]))
 
 
 def dest(ev):
@@ -126,7 +166,7 @@ def main():
     preset = stage = None
     out = defaultdict(list)
     lost = 0
-    seen = Counter()                       # what the capture held, for when nothing is kept
+    seen = Counter()  # what the capture held, for when nothing is kept
     for ev in events(raw):
         if ev["event"] == "lost":
             lost += ev["count"]
@@ -155,54 +195,117 @@ def main():
     for p, evs in out.items():
         d = matrix / p
         d.mkdir(parents=True, exist_ok=True)
-        (d / "ebpf.jsonl").write_text("".join(json.dumps(e) + "\n" for e in evs), encoding="utf-8")
+        (d / "ebpf.jsonl").write_text(
+            "".join(json.dumps(e) + "\n" for e in evs), encoding="utf-8"
+        )
         (d / "ebpf-summary.md").write_text(summary(p, evs, lost), encoding="utf-8")
         print(f"{p}: {len(evs)} events -> {d / 'ebpf.jsonl'}")
     if lost:
         print(f"warning: bpftrace lost {lost} events (whole capture)")
-    print("capture: " + ", ".join(f"{k} {v}" for k, v in sorted(seen.items())) +
-          f"; sandbox cgroups {sorted(cgs)}")
+    print(
+        "capture: "
+        + ", ".join(f"{k} {v}" for k, v in sorted(seen.items()))
+        + f"; sandbox cgroups {sorted(cgs)}"
+    )
     if not out:
-        sys.exit(f"nothing kept from {raw}: no stage mark seen, or no event from the sandbox after one "
-                 "(the raw trace is kept for a look)")
+        sys.exit(
+            f"nothing kept from {raw}: no stage mark seen, or no event from the sandbox after one "
+            "(the raw trace is kept for a look)"
+        )
 
 
 def summary(preset, evs, lost):
-    md = [f"# eBPF trace: preset `{preset}`", "",
-          "Kernel-level view of the sandbox (bpftrace, `ebpf/net-exec.bt`), independent of OpenShell's own "
-          "logs. See ebpf.md for how to read it. Query names and URL paths are not visible here.", ""]
+    md = [
+        f"# eBPF trace: preset `{preset}`",
+        "",
+        "Kernel-level view of the sandbox (bpftrace, `ebpf/net-exec.bt`), independent of OpenShell's own "
+        "logs. See environments/openshell/ebpf/ebpf.md for how to read it. Query names and URL paths are not visible here.",
+        "",
+    ]
     if lost:
         md += [f"⚠ bpftrace lost {lost} events during the whole capture.", ""]
-    md += ["| Stage | Programs started in the workload | Workload TCP connects | Supervisor TCP connects | "
-           "DNS sends from the sandbox | Upstream DNS sends by systemd-resolved (host-wide) | "
-           "Refused network calls in the sandbox |",
-           "|---|---|---|---|---|---|---|"]
+    md += [
+        "| Stage | Programs started in the workload | Workload TCP connects | Supervisor TCP connects | "
+        "DNS sends from the sandbox | Upstream DNS sends by systemd-resolved (host-wide) | "
+        "Refused network calls in the sandbox |",
+        "|---|---|---|---|---|---|---|",
+    ]
     by_stage = defaultdict(list)
     for e in evs:
         by_stage[e["stage"]].append(e)
     for st, es in by_stage.items():
         execs = [e for e in es if e["event"] == "exec" and e["container"] == "workload"]
-        w_conn = [e for e in es if e["event"] == "connect" and e["container"] == "workload"]
-        s_conn = [e for e in es if e["event"] == "connect" and e["container"] == "supervisor"]
-        dns_sbx = [e for e in es if e["event"] == "dns_udp" and e["container"] != "host-resolver"]
-        upstream = [e for e in es if e["container"] == "host-resolver" and not e.get("daddr", "").startswith("127.")]
+        w_conn = [
+            e for e in es if e["event"] == "connect" and e["container"] == "workload"
+        ]
+        s_conn = [
+            e for e in es if e["event"] == "connect" and e["container"] == "supervisor"
+        ]
+        dns_sbx = [
+            e
+            for e in es
+            if e["event"] == "dns_udp" and e["container"] != "host-resolver"
+        ]
+        upstream = [
+            e
+            for e in es
+            if e["container"] == "host-resolver"
+            and not e.get("daddr", "").startswith("127.")
+        ]
         denied = [e for e in es if e["event"] in DENIED]
-        md.append(f"| {st} | {len(execs)} | {len(w_conn)} | {len(s_conn)} | {len(dns_sbx)} | {len(upstream)} | "
-                  f"{len(denied)} |")
+        md.append(
+            f"| {st} | {len(execs)} | {len(w_conn)} | {len(s_conn)} | {len(dns_sbx)} | {len(upstream)} | "
+            f"{len(denied)} |"
+        )
     md.append("")
     for st, es in by_stage.items():
-        progs = Counter(Path(e.get("file", "?")).name for e in es if e["event"] == "exec" and e["container"] == "workload")
-        conns = Counter(f"{e['container']} -> {dest(e)}" for e in es if e["event"] == "connect")
-        dns = Counter(f"{e['container']} -> {dest(e)}" for e in es if e["event"] == "dns_udp")
-        denied = Counter(f"{e['container']} {e.get('proc', '?')} {e.get('call', 'socket')} {sock_kind(e)}"
-                         + (f" -> {dest(e)}" if "daddr" in e else "") + f" errno={e.get('errno', '?')}"
-                         for e in es if e["event"] in DENIED)
-        md += [f"## {st}", "",
-               "- **Programs (workload):** " + (", ".join(f"`{k}` ×{v}" for k, v in progs.most_common(15)) or "none"),
-               "- **TCP connects:** " + (", ".join(f"`{k}` ×{v}" for k, v in conns.most_common(15)) or "none"),
-               "- **DNS sends:** " + (", ".join(f"`{k}` ×{v}" for k, v in dns.most_common(10)) or "none"),
-               "- **Refused network calls:** " + (", ".join(f"`{k}` ×{v}" for k, v in denied.most_common(10))
-                                                  or "none"), ""]
+        progs = Counter(
+            Path(e.get("file", "?")).name
+            for e in es
+            if e["event"] == "exec" and e["container"] == "workload"
+        )
+        conns = Counter(
+            f"{e['container']} -> {dest(e)}" for e in es if e["event"] == "connect"
+        )
+        dns = Counter(
+            f"{e['container']} -> {dest(e)}" for e in es if e["event"] == "dns_udp"
+        )
+        denied = Counter(
+            f"{e['container']} {e.get('proc', '?')} {e.get('call', 'socket')} {sock_kind(e)}"
+            + (f" -> {dest(e)}" if "daddr" in e else "")
+            + f" errno={e.get('errno', '?')}"
+            for e in es
+            if e["event"] in DENIED
+        )
+        results = Counter(
+            f"{e['container']} -> {dest(e)} {tcp_outcome(e)}"
+            for e in es
+            if e["event"] == "tcp_result"
+        )
+        data = tcp_data(es)
+        md += [
+            f"## {st}",
+            "",
+            "- **Programs (workload):** "
+            + (", ".join(f"`{k}` ×{v}" for k, v in progs.most_common(15)) or "none"),
+            "- **TCP connects:** "
+            + (", ".join(f"`{k}` ×{v}" for k, v in conns.most_common(15)) or "none"),
+            "- **TCP results:** "
+            + (", ".join(f"`{k}` ×{v}" for k, v in results.most_common(15)) or "none"),
+            "- **TCP data (closed connections):** "
+            + (
+                ", ".join(
+                    f"`{k}` ×{n}: sent {sent} B, received {recv} B"
+                    for k, (n, sent, recv) in data[:10]
+                )
+                or "none"
+            ),
+            "- **DNS sends:** "
+            + (", ".join(f"`{k}` ×{v}" for k, v in dns.most_common(10)) or "none"),
+            "- **Refused network calls:** "
+            + (", ".join(f"`{k}` ×{v}" for k, v in denied.most_common(10)) or "none"),
+            "",
+        ]
     return "\n".join(md)
 
 
