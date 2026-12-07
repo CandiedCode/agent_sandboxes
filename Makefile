@@ -79,6 +79,11 @@ diagrams/clean: ## Delete rendered diagrams in diagrams/out
 slides/install: ## Install the slide deck's npm dependencies
 	npm --prefix $(SLIDES_DIR) install
 
+.PHONY: slides/update
+slides/update: ## Update the deck's npm dependencies within package.json's ranges, then audit (fails on a known vulnerability)
+	npm --prefix $(SLIDES_DIR) update
+	npm --prefix $(SLIDES_DIR) audit --omit=dev
+
 .PHONY: slides/run
 slides/run: diagrams/render
 slides/run: ## Start the Slidev dev server and open the deck in the browser
@@ -88,6 +93,12 @@ slides/run: ## Start the Slidev dev server and open the deck in the browser
 slides/build: diagrams/render
 slides/build: ## Build the slide deck as a static site (into dist/)
 	npm --prefix $(SLIDES_DIR) run build
+
+.PHONY: slides/test
+slides/test: slides/build
+slides/test: ## Smoke-test the built deck in Chromium: every slide renders, no errors, no missing diagrams
+	cd $(SLIDES_DIR) && npx playwright install chromium
+	npm --prefix $(SLIDES_DIR) test
 
 .PHONY: slides/export
 slides/export: diagrams/render

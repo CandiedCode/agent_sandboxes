@@ -55,3 +55,19 @@ jobs:
 
       - name: Check build output
         run: test -s dist/index.html
+
+      - name: Install Chromium for the smoke test
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke test (every slide renders, no errors, no missing diagrams)
+        run: npm test
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            slides/agent_sandboxes_and_network_security/playwright-report/
+            slides/agent_sandboxes_and_network_security/test-results/
+          retention-days: 7
