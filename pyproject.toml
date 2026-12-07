@@ -1,0 +1,49 @@
+[project]
+name = "openshell-tests"
+version = "0.1.0"
+description = "OpenShell sandbox test suites (behave scenarios)"
+requires-python = ">=3.12"
+dependencies = [
+    "behave==1.3.3",
+    "behave-html-formatter==0.9.10",
+    "deepeval==4.3.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pylint==4.1.5",
+    "pylint_google_style_guide_imports_enforcing==1.3.1",
+    "pyright==1.1.414",
+    "ruff==0.17.6",
+    "toml-sort==0.26.0",
+    "yamllint==1.38.0",
+]
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project.urls]
+bugs = "https://github.com/CandiedCode/agent_sandboxes/issues"
+company = "https://github.com/CandiedCode"
+source = "https://github.com/CandiedCode/agent_sandboxes"
+
+[tool.setuptools.packages.find]
+exclude = [
+    "tests.*",
+]  # exclude packages matching these glob patterns (empty by default)
+include = [
+    "agent_sandboxes*",
+]  # package names should match these glob patterns (["*"] by default)
+where = ["."]  # list of folders that contain the packages (["."] by default)
+
+[tool.tomlsort]
+in_place = true
+sort_inline_arrays = true
+sort_table_keys = true
+spaces_before_inline_comment = 2
+spaces_indent_inline_array = 4
+trailing_comma_inline_array = true
+
+[tool.tomlsort.overrides]
+"project".table_keys = false

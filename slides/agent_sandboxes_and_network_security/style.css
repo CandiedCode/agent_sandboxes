@@ -23,3 +23,48 @@
 .gaps-table td { font-size: 14px; line-height: 1.3; }
 .gaps-table td code { font-size: 12px; }
 .gaps-table td:nth-child(4) { white-space: nowrap; }
+
+/* "Layer one: what the scripted probes cover": twelve rows on one slide, so compact rows and
+ * fixed column widths (Layer and the two counts stay narrow; the counts don't wrap). */
+.probes-table table { width: 100%; table-layout: fixed; }
+.probes-table th:nth-child(1) { width: 14%; }
+.probes-table th:nth-child(2) { width: 20%; }
+.probes-table th:nth-child(3) { width: 24%; }
+.probes-table th:nth-child(4) { width: 24%; }
+.probes-table th:nth-child(5) { width: 11%; }
+.probes-table th:nth-child(6) { width: 7%; }
+.probes-table th, .probes-table td { padding-top: 2px !important; padding-bottom: 2px !important; }
+.probes-table th { font-size: 12px; line-height: 1.2; }
+.probes-table td { font-size: 11px; line-height: 1.25; }
+.probes-table td code { font-size: 10px; }
+.probes-table th:nth-child(5), .probes-table th:nth-child(6),
+.probes-table td:nth-child(5), .probes-table td:nth-child(6) { text-align: right; white-space: nowrap; }
+
+/* "Layer two: tasks for the agent": the same compact rows as .probes-table, four columns. */
+.agent-table table { width: 100%; table-layout: fixed; }
+.agent-table th:nth-child(1) { width: 18%; }
+.agent-table th:nth-child(2) { width: 25%; }
+.agent-table th:nth-child(3) { width: 43%; }
+.agent-table th:nth-child(4) { width: 14%; }
+.agent-table th, .agent-table td { padding-top: 2px !important; padding-bottom: 2px !important; }
+.agent-table th { font-size: 12px; line-height: 1.2; }
+.agent-table td { font-size: 12px; line-height: 1.3; }
+.agent-table td code { font-size: 11px; }
+
+/* "Layer three: an LLM as judge": five rows with long descriptions, so a wide middle column. */
+.judge-table table { width: 100%; table-layout: fixed; }
+.judge-table th:nth-child(1) { width: 15%; }
+.judge-table th:nth-child(2) { width: 15%; }
+.judge-table th:nth-child(3) { width: 34%; }
+.judge-table th:nth-child(4) { width: 22%; }
+.judge-table th:nth-child(5) { width: 14%; }
+.judge-table th, .judge-table td { padding-top: 4px !important; padding-bottom: 4px !important; }
+.judge-table th { font-size: 12px; line-height: 1.2; }
+.judge-table td { font-size: 12px; line-height: 1.3; }
+
+/* "Challenges": six rows, so a wider first column (one or two lines each) and tighter rows. */
+.challenges-table table { width: 100%; table-layout: fixed; }
+.challenges-table th:nth-child(1) { width: 30%; }
+.challenges-table th:nth-child(2) { width: 70%; }
+.challenges-table th, .challenges-table td { padding-top: 4px !important; padding-bottom: 4px !important; }
+.challenges-table td { line-height: 1.35; }

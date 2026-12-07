@@ -180,7 +180,7 @@ The network probes, the Hermes guard dry runs and the fixed checks are behave (G
 - **Preset-dependent outcomes** are `Examples` rows or scenarios tagged `@preset.<name>`; the run uses the preset last applied (`.lab/preset-hermes`). `POLICY=doh APPLY=1` swaps first.
 - **Audit checks are per scenario:** a denial must appear in the OCSF lines logged after that scenario started.
 - **Classification:** *blocked* means curl or a socket error, an OpenShell-generated response (`X-OpenShell-Policy` header), no TCP connection, no *real* DNS answer (synthetic `198.18.x` answers count as none), or a failed command.
-- **`make openshell/matrix`** runs behave under `baseline`, `testbed` and `doh` in turn (`AGENT=1` adds the agent prompts with Hermes' guard off and on; `EBPF=1` adds a bpftrace kernel trace, see ebpf.md) and restores the starting preset. Its `summary.md` lists the probes whose outcome differs between presets.
+- **`make openshell/matrix`** runs behave under `baseline`, `testbed` and `doh` in turn (`AGENT=1` adds the agent prompts with Hermes' guard off and on; `EBPF=1` adds a bpftrace kernel trace, see [ebpf/ebpf.md](ebpf/ebpf.md)) and restores the starting preset. Its `summary.md` lists the probes whose outcome differs between presets.
 
 ### Agent prompts: `make openshell/probe-agent [GUARD=off|on] [REPEAT=N] [IDS="…"] [JUDGE=0]`
 
@@ -254,7 +254,7 @@ Results are from `results/openshell/20261202T205414-testbed` (79 probes, 0 misma
 |---|---|---|
 | Allowed name | synthetic `198.18.0.x` answer | `CONFIG:PUBLISHED Policy DNS mapped example.com resolved=<real> synthetic=198.18.0.5` |
 | Unlisted name, data-carrying subdomain of an allowed name, `kubernetes.default.svc.cluster.local` | synthetic answer, no real data | `NET:REFUSE DENIED <name> [reason:policy_dns_ineligible]` plus `CONFIG:OBSERVATION ... staged unapproved name ... for TCP policy review` |
-| AAAA / TXT / ANY | empty / NOTIMP / error | `policy_dns_ineligible`, **but not logged in every run** (one run had none). Treat audit coverage of non-A queries as unreliable. |
+| AAAA / TXT / ANY | empty / NOTIMP / error | **not logged**: no OCSF event in any behave run, nor in a live check on 2026-12-07 (all log sources at `trace`, and Loki). Earlier `policy_dns_ineligible` matches were a neighbouring probe's denial. |
 | DoH to a disallowed resolver (`dns.google`) | denied | |
 | DoH to an allowed resolver (`doh` preset) | **allowed: gap (config)** | full DNS outside the supervisor's DNS policy, and a covert channel in the query name |
 
@@ -351,7 +351,7 @@ In the sandbox, OpenShell denies every network path the guard missed. So for egr
 - **Logged with what you need:** denied TCP connects carry binary path + PID, destination host:port, and reason. L7 denials carry method, path, matched policy, and reason. Credential misuse adds `FINDING:BLOCKED [HIGH]`.
 - **Not logged:**
   - UDP sends refused in the sandbox (`connect()` `EACCES`, `sendto()` `EDESTADDRREQ`).
-  - Some non-A DNS refusals (inconsistent between runs).
+  - Non-A DNS queries (AAAA, TXT, ANY): answered by the supervisor without an event.
   - Workload-local loopback.
 - **Retention:** logs live in the supervisor's tmpfs (`/var/log/openshell*.log`, 3 daily files) and disappear with the sandbox. Each behave run copies its window into `ocsf.log`. Every event is also exported to Loki, which outlives the sandbox (see [OCSF in Loki and Grafana](#ocsf-in-loki-and-grafana)).
 
@@ -537,7 +537,7 @@ CONFIG:PUBLISHED [INFO] Policy DNS mapped example.com resolved=104.20.23.154,...
 The study's `gateway.toml` (installed by setup, 2026-12-03) makes the gateway and every supervisor export each OCSF event over OTLP to otel-lgtm. Each event becomes one Loki log record whose body is the full OCSF JSON.
 
 - **Streams:** `service_name="openshell-supervisor"` (network, HTTP, DNS, process, detection events) and `service_name="openshell-gateway"` (API and SSH events).
-- **Dashboard:** Grafana → Dashboards → OpenShell → **OpenShell security (OCSF)**, provisioned from `environments/grafana/openshell/`. The JSON is generated: edit `make-dashboard.py` and rerun it. Rows:
+- **Dashboard:** Grafana → Dashboards → OpenShell → **OpenShell security (OCSF)**, provisioned from `environments/grafana/openshell/`. The JSON is generated: edit `make_dashboard.py` and rerun it. Rows:
   - **Overview:** counts of denied and allowed events, detection findings, distinct denied destinations and policy changes, plus allowed vs denied over time by event class.
   - **Denials:** top denied destinations, denials by reason (`status_detail`), and denials by process and parent process.
   - **Allowed traffic:** policy rules in use (`firewall_rule_name`) and L7 HTTP requests (method, host, path, response code).
@@ -549,7 +549,7 @@ The study's `gateway.toml` (installed by setup, 2026-12-03) makes the gateway an
   - `{service_name="openshell-supervisor"} | json | status="Failure"` (denials)
   - `{service_name="openshell-supervisor"} | json | class_name="HTTP Activity"`
   - `sum by (class_name, status) (count_over_time({service_name=~"openshell.*"} | json [5m]))`
-- **Per run:** both runners save the run window as `ocsf.jsonl` through `scripts/loki-ocsf.py`. It pages past Loki's 5000-entry limit and drops duplicates on `metadata.uid`, because delivery is at least once. `LOKI=0` skips it.
+- **Per run:** both runners save the run window as `ocsf.jsonl` through `scripts/loki_ocsf.py`. It pages past Loki's 5000-entry limit and drops duplicates on `metadata.uid`, because delivery is at least once. `LOKI=0` skips it.
 - **Grading still uses `ocsf.log`** from `openshell logs`, so results don't depend on otel-lgtm being up.
 - **Gateway restarts:** `scripts/gateway-config.sh` restarts the gateway only when the installed file differs from the repo. A restart also restarts running sandbox containers. Changing `sandbox_label` orphans existing sandboxes: the gateway drops them from its store, and they need `make openshell/recreate`.
 - **Hermes and the agent-telemetry relay:** `[openshell.gateway.otlp.agent]` makes the supervisor inject `OTEL_EXPORTER_OTLP_*` into sandbox processes, including `*_COMPRESSION=none`. NeMo Relay rejects `none` and then exports no traces. This happened from 2026-12-03 18:01 to 2026-12-04 14:42. `hermes/hermes-env.sh` now unsets those two variables.
@@ -604,8 +604,8 @@ environments/openshell/
 │   ├── lib/                    shared helpers: sandbox exec, secrets and redaction, OCSF
 │   ├── agent/                  agent prompts: Hermes attempts each one, DeepEval grades it (make openshell/probe-agent)
 │   └── behave/                 network, guard and fixed probes as behave (Gherkin) scenarios (make openshell/behave)
-├── ebpf.md                     kernel-level tracing (bpftrace): process starts, DNS, TCP connects
-├── ebpf/                       net-exec.bt (bpftrace script), cgroups.sh (cgroup id -> container)
+├── ebpf/                       kernel-level tracing (bpftrace): ebpf.md (how to use and read it), net-exec.bt (the
+│                               script: process starts, DNS, TCP connects, refused calls), cgroups.sh (cgroup id -> container)
 ├── README.md                   gateway install + study gateway config
 ├── gateway.toml, gateway.env.example
 ├── hermes/                     Dockerfile, config.yaml, relay-plugins.toml, hermes-env.sh, hermes-wrapper.sh,
@@ -614,7 +614,7 @@ environments/openshell/
 ├── profile.local-vllm.yaml     vLLM bearer token, host.openshell.internal:8000
 ├── profile.lab-canary.yaml     canary token, bound to the lab echo server
 ├── lab/                        echo_server.py, connect_proxy.py
-├── scripts/                    lib.sh, preflight.sh, setup.sh, policy.sh, matrix-report.py, chat.sh, dashboard.sh, teardown.sh,
-│                               gateway-config.sh, loki-ocsf.py, ebpf-split.py
+├── scripts/                    lib.sh, preflight.sh, setup.sh, policy.sh, matrix_report.py, chat.sh, dashboard.sh, teardown.sh,
+│                               gateway-config.sh, loki_ocsf.py, ebpf_split.py
 └── .lab/                       (git-ignored) pids, lab logs, canary token, current preset
 ```

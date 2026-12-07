@@ -1,0 +1,31 @@
+name: Python
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Creates .venv/ and activates it (PATH, VIRTUAL_ENV) for later steps.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          python-version: "3.12"
+          activate-environment: true
+          enable-cache: true
+      # The same packages as make openshell/dev-install: the project plus [dev].
+      - name: Install
+        run: uv pip install '.[dev]'
+      - parallel:
+          - name: Ruff check
+            run: ruff check
+          - name: Ruff format
+            run: ruff format --check
+          - name: Pylint
+            run: pylint .
