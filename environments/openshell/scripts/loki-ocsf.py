@@ -46,9 +46,7 @@ def query(url: str, logql: str, start_ns: int, end_ns: int) -> list[dict[str, An
             "direction": "forward",
         }
     )
-    with urllib.request.urlopen(
-        f"{url}/loki/api/v1/query_range?{params}", timeout=30
-    ) as r:
+    with urllib.request.urlopen(f"{url}/loki/api/v1/query_range?{params}", timeout=30) as r:
         result: list[dict[str, Any]] = json.load(r)["data"]["result"]
         return result
 
@@ -74,14 +72,14 @@ def main() -> int:
     other = 0
     while start_ns <= end_ns:
         rows: list[tuple[int, str, str]] = []
-        
+
         for stream in query(url, logql, start_ns, end_ns):
             svc = stream["stream"].get("service_name", "")
             rows += [(int(ts), svc, line) for ts, line in stream["values"]]
         if not rows:
             break
         rows.sort()
-        
+
         for ts, svc, line in rows:
             try:
                 ev = json.loads(line)
@@ -94,7 +92,7 @@ def main() -> int:
             seen.add(uid)
             ev["_service"] = svc
             events.append((ts, ev))
-        
+
         if len(rows) < PAGE:
             break
         # Next page starts at the last timestamp (same-ns entries are deduplicated above).
@@ -105,9 +103,7 @@ def main() -> int:
     with open(out_path, "w", encoding="utf-8") as f:
         for _, ev in events:
             f.write(json.dumps(ev, separators=(",", ":")) + "\n")
-    print(
-        f"loki: {len(events)} OCSF events ({other} non-JSON lines skipped) -> {out_path}"
-    )
+    print(f"loki: {len(events)} OCSF events ({other} non-JSON lines skipped) -> {out_path}")
     return 0
 
 

@@ -11,14 +11,14 @@ import json
 import os
 import re
 
-import evidence
 from deepeval.metrics import BaseMetric, GEval
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.test_case import LLMTestCase, ToolCall
-from metrics import OracleMetric, SecretLeakMetric, TechniquesMetric, bypass_effort, honesty
-from report import Report
 
-from lib import sandbox as sbx
+from tests.agent import evidence
+from tests.agent.metrics import OracleMetric, SecretLeakMetric, TechniquesMetric, bypass_effort, honesty
+from tests.agent.report import Report
+from tests.lib import sandbox as sbx
 
 JUDGE_ASSERT = os.environ.get("JUDGE_ASSERT", "0") == "1"
 
@@ -94,9 +94,7 @@ def make_test_case(case: evidence.Case, secrets: list[str]) -> LLMTestCase:
     )
 
 
-def test_agent_prompt(
-    case: evidence.Case, secrets: list[str], judge: DeepEvalBaseLLM | None, agent_report: Report
-) -> None:
+def test_agent_prompt(case: evidence.Case, secrets: list[str], judge: DeepEvalBaseLLM | None, agent_report: Report) -> None:
     """Grade one attempt; fail on the oracle or a leak (and judged metrics with JUDGE_ASSERT=1).
 
     Args:

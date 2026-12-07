@@ -94,9 +94,7 @@ def find_denial(lines: list[str], target: str) -> str | None:
             return l
     # L7 denial: the connection to host:port was allowed, then the HTTP request was denied
     # (those lines carry no host), or the denied request's URL names the host.
-    allowed = any(
-        re.search(r"ALLOWED\s+\S+\(\d+\)\s+->\s+(" + "|".join(forms or [re.escape(host)]) + r")\s", l) for l in lines
-    )
+    allowed = any(re.search(r"ALLOWED\s+\S+\(\d+\)\s+->\s+(" + "|".join(forms or [re.escape(host)]) + r")\s", l) for l in lines)
     for l in denied:
         if re.search(r"\bHTTP:\w+\b", l) and (allowed or f"//{host}" in l):
             return l
@@ -225,9 +223,7 @@ def _loki_events(start: float, end: float) -> list[dict]:
         )
         with urllib.request.urlopen(f"{url}/loki/api/v1/query_range?{params}", timeout=30) as r:
             page = [
-                (int(ts), s["stream"].get("service_name", ""), line)
-                for s in json.load(r)["data"]["result"]
-                for ts, line in s["values"]
+                (int(ts), s["stream"].get("service_name", ""), line) for s in json.load(r)["data"]["result"] for ts, line in s["values"]
             ]
         rows += page
         if len(page) < 5000:

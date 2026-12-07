@@ -1,0 +1,149 @@
+extend-include = ["*.ipynb"]
+line-length = 140
+src = ["stainedglass_proxy", "tests"]
+
+[format]
+docstring-code-format = true
+# We want to keep the docstring code line length to 80 characters so that it fits on the screen in the docsite.
+docstring-code-line-length = 80
+
+[lint]
+explicit-preview-rules = true
+extend-select = ['DOC102', 'DOC201', 'DOC402', 'DOC403', 'DOC501', 'PLR0914']
+ignore = [
+    'ANN401',  # Any type is disallowed
+    'D107',  # Missing docstring in __init__
+    'D202',  # No blank lines allowed after function docstring
+    'D205',  # 1 blank line required between summary line and description
+    'E501',  # Line too long
+    'FA102',  # Missing `from __future__ import annotations`, but uses PEP 585 collection
+    'N812',  # Lowercase `functional` imported as non-lowercase `F`
+    'PLR2004',  # pylint refactor magic-value-comparison
+    'PTH123',  # Use from pathlib import Path instead of import pathlib
+    'PYI051',  # `Literal[...]` is redundant in a union with `...`
+    'RET504',  # Unnecessary assignment before `return` statement
+    'S101',  # Use of assert detected
+    'S105',  # Possible hardcoded password detected, detect-secrets in pre-commit does this much better
+    'SIM300',  # yoda-conditions: Checks for conditions that position a constant on the left-hand side of the comparison operator, rather than the right-hand side.
+]
+preview = true
+# TODO: These are all of the linters that I would like to enable, but we have ~1k warnings to fix before we can do that.
+# select = ['PL', 'PTH', 'TD', 'FIX', 'C90']
+select = [
+    'A',  # flake8-builtins,
+    'ANN',  # flake8-annotations
+    'ARG',  # flake8-unused-arguments
+    'ASYNC',  # flake8-async
+    'B',  # Bugbear finding likely bugs and design problems in your program
+    'BLE',  # flake8-blind-except
+    'C4',  # flake8-comprehensions
+    'C90',  # mccabe complexity
+    'D',  # pydocstyle
+    'D400',  # pydocstyle First line should end with a period. Not part of default D checks for google style.
+    'D401',  # First line should be in imperative mood.  Not part of default D checks for google style.
+    'D404',  # First word of the docstring should not be This.  Not part of default D checks for google style.
+    'D406',  # Section name should end with a newline.  Not part of default D checks for google style.
+    'DTZ',  # flake8-datetimez
+    'E',  # pycodestyle Error
+    'EM',  # flake8-errmsg
+    'ERA',  # eradicate
+    'F',  # Pyflakes
+    'F401',  # Unused Imports
+    'FA',  # Future Annotations
+    'I',  # Isort
+    'N',  # pep8-naming
+    'NPY',  # NumPy Rules
+    'PERF',  # performance
+    'PGH',  # pygrep-hooks
+    'PLC',  # pylint convention
+    'PLE',  # pylint error
+    'PLR',  # pylint refactor
+    'PLW',  # pylint warning
+    'PTH',  # flake8-use-pathlib
+    'PYI',  # flake8-pyi
+    'RET',  # flake8-return
+    'RSE',  # flake8-raise
+    'RUF',  # Ruff
+    'S',  # flake8-bandit
+    'SIM',  # flake8-simplify
+    'T20',  # flake8-print
+    'TC',  # flake8-type-checking
+    'TID',  # Pyflake Tidy Import (for banning relative imports)
+    'TRY',  # tryceratops
+    'UP',  # Pyupgrade macros
+    'W',  # pycodestyle warning
+]
+
+[lint.flake8-builtins]
+builtins-ignorelist = ["input"]
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = 'all'
+
+[lint.flake8-type-checking]
+runtime-evaluated-base-classes = [
+    "pydantic.BaseModel",
+    "pydantic_settings.BaseSettings",
+]
+runtime-evaluated-decorators = [
+    "fastapi.APIRouter.get",
+    "fastapi.APIRouter.post",
+]
+
+[lint.flake8-unused-arguments]
+ignore-variadic-names = true
+
+[lint.isort]
+combine-as-imports = true
+known-first-party = ["stainedglass_proxy", "tests"]
+split-on-trailing-comma = false
+
+[lint.pep8-naming]
+ignore-names = [
+    "B",
+    "D_x_z",
+    "D_xz",
+    "N",
+    "mTm",
+    "mTn",
+    "nTn",
+    "setUp",
+    "setUpClass",
+    "tearDown",
+    "tearDownClass",
+]
+
+[lint.per-file-ignores]
+"__init__.py" = [
+    "F401",  # Import imported into __init__ by unused; consider adding to `__all__` or using a redundant alias
+    "F403",  # `from foo import *` used; unable to detect undefined names
+]
+"docs/**/*.ipynb" = [
+    "D101",  # Missing docstring in public class
+    "ERA001",  # Found commented-out code
+    "F404",  # Future import(s) name after other statements
+    "T201",  # `print` statement found
+]
+"notebooks/*.ipynb" = [
+    "ERA001",  # Found commented-out code
+    "T201",  # `print` statement found
+]
+"scripts/*.py" = [
+    "T201",  # `print` found
+]
+"tests/**/*.py" = [
+    "ASYNC240",  # Blocking pathlib operations are acceptable in tests (pyfakefs compatibility)
+]
+"tests/*.py" = [
+    "D101",  # Missing docstring in public class
+    "D106",  # Missing docstring in public nested class
+]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.pylint]
+max-args = 16
+max-branches = 15
+max-locals = 20
+max-positional-args = 16

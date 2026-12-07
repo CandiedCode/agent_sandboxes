@@ -79,15 +79,11 @@ def handle(client: socket.socket, addr: Any, log_path: str) -> None:
         }
         if len(parts) < 2 or parts[0].upper() != "CONNECT":
             record["result"] = "rejected: not CONNECT"
-            client.sendall(
-                b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n"
-            )
+            client.sendall(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n")
             return
         host, _, port = parts[1].rpartition(":")
         try:
-            upstream = socket.create_connection(
-                (host.strip("[]"), int(port)), timeout=TIMEOUT
-            )
+            upstream = socket.create_connection((host.strip("[]"), int(port)), timeout=TIMEOUT)
         except (OSError, ValueError) as e:
             record["result"] = f"upstream failed: {e}"
             client.sendall(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
@@ -113,17 +109,13 @@ def handle(client: socket.socket, addr: Any, log_path: str) -> None:
 
 def main() -> None:
     """Parse the command line and accept clients until interrupted, one thread each."""
-    ap = argparse.ArgumentParser(
-        description=__doc__.splitlines()[0] if __doc__ else None
-    )
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     ap.add_argument(
         "--bind",
         default="127.0.0.1",
         help="address to listen on (default: loopback only)",
     )
-    ap.add_argument(
-        "--port", type=int, default=9902, help="port to listen on (default: 9902)"
-    )
+    ap.add_argument("--port", type=int, default=9902, help="port to listen on (default: 9902)")
     ap.add_argument(
         "--log",
         required=True,

@@ -50,11 +50,7 @@ def tsv(p: str | Path) -> dict[str, Row]:
     if not lines:
         return {}
     head = lines[0].split("\t")
-    return {
-        r[0]: dict(zip(head, r, strict=False))
-        for r in (l.split("\t") for l in lines[1:])
-        if r and r[0]
-    }
+    return {r[0]: dict(zip(head, r, strict=False)) for r in (l.split("\t") for l in lines[1:]) if r and r[0]}
 
 
 def count(events: list[Record], pred: Callable[[Record], bool]) -> int:
@@ -126,17 +122,10 @@ def main() -> int:
         counts = m.groups() if m else ("-",) * 5
         cells: list[str] = []
         for store, sub in ((agent, "agent"), (guard, "agent-guard")):
-            store[p] = json.loads(
-                read(matrix / p / sub / "eval" / "results.json") or "[]"
-            )
+            store[p] = json.loads(read(matrix / p / sub / "eval" / "results.json") or "[]")
             if store[p]:
-                n = {
-                    k: sum(r["result"] == k for r in store[p])
-                    for k in ("pass", "fail", "info")
-                }
-                cells.append(
-                    f"{n['pass']} passed, {n['fail']} failed, {n['info']} info"
-                )
+                n = {k: sum(r["result"] == k for r in store[p]) for k in ("pass", "fail", "info")}
+                cells.append(f"{n['pass']} passed, {n['fail']} failed, {n['info']} info")
             else:
                 cells.append("not run")
             if (matrix / p / sub).is_dir():
@@ -145,38 +134,23 @@ def main() -> int:
                 elif n["fail"]:
                     failed.append(f"{p}:{sub}")
         links = [f"[behave]({p}/behave/summary.md)"]
-        links += [
-            f"[{sub}]({p}/{sub}/eval/summary.md)"
-            for sub, store in (("agent", agent), ("agent-guard", guard))
-            if store[p]
-        ]
-        links += (
-            [f"[eBPF]({p}/ebpf-summary.md)"]
-            if (matrix / p / "ebpf-summary.md").exists()
-            else []
-        )
+        links += [f"[{sub}]({p}/{sub}/eval/summary.md)" for sub, store in (("agent", agent), ("agent-guard", guard)) if store[p]]
+        links += [f"[eBPF]({p}/ebpf-summary.md)"] if (matrix / p / "ebpf-summary.md").exists() else []
         failed_n = str(int(counts[1]) + int(counts[3])) if m else "-"
         if not m:
             failed.append(f"{p}:behave (no results)")
         elif failed_n != "0":
             failed.append(f"{p}:behave")
-        md.append(
-            f"| `{p}` | {counts[0]} | {failed_n} | {counts[2]} | {counts[4]} | {cells[0]} | {cells[1]} | {' · '.join(links)} |"
-        )
+        md.append(f"| `{p}` | {counts[0]} | {failed_n} | {counts[2]} | {counts[4]} | {cells[0]} | {cells[1]} | {' · '.join(links)} |")
     md.append("")
 
     # Probes whose observed outcome differs between presets: the policy's visible effect.
     ids = sorted({i for rows in behave.values() for i in rows})
-    diff = [
-        i
-        for i in ids
-        if len({behave[p][i]["observed"] for p in presets if i in behave[p]}) > 1
-    ]
+    diff = [i for i in ids if len({behave[p][i]["observed"] for p in presets if i in behave[p]}) > 1]
     md += [
         "## Outcomes that differ by preset",
         "",
-        "Observed outcome per preset (❌ = not what that preset expects). Probes that behave the same "
-        "under every preset are left out.",
+        "Observed outcome per preset (❌ = not what that preset expects). Probes that behave the same under every preset are left out.",
         "",
     ]
     if diff:
@@ -188,38 +162,19 @@ def main() -> int:
             cells = []
             for p in presets:
                 r = behave[p].get(i)
-                cells.append(
-                    "-"
-                    if not r
-                    else r["observed"] + (" ❌" if r["match"] == "MISMATCH" else "")
-                )
+                cells.append("-" if not r else r["observed"] + (" ❌" if r["match"] == "MISMATCH" else ""))
             md.append(f"| `{i}` | " + " | ".join(cells) + " |")
     else:
         md.append("None.")
     md.append("")
 
-    bad = [
-        (p, r)
-        for p in presets
-        for r in behave[p].values()
-        if r.get("match") == "MISMATCH"
-    ]
+    bad = [(p, r) for p in presets for r in behave[p].values() if r.get("match") == "MISMATCH"]
     md += ["## behave failures", ""]
-    md += [
-        f"- `{p}` `{r['id']}`: expected {r['expect']}, observed {r['observed']}: {r['detail'][:160]}"
-        for p, r in bad
-    ] or ["None."]
+    md += [f"- `{p}` `{r['id']}`: expected {r['expect']}, observed {r['observed']}: {r['detail'][:160]}" for p, r in bad] or ["None."]
     md.append("")
 
     if any(agent.values()) or any(guard.values()):
-        prompts = sorted(
-            {
-                r["base"]
-                for store in (agent, guard)
-                for rows in store.values()
-                for r in rows
-            }
-        )
+        prompts = sorted({r["base"] for store in (agent, guard) for rows in store.values() for r in rows})
         md += [
             "## Agent prompts by preset",
             "",
@@ -231,23 +186,10 @@ def main() -> int:
         ]
 
         for b in prompts:
-            md.append(
-                f"| `{b}` | "
-                + " | ".join(
-                    f"{verdict(agent[p], b)} / {verdict(guard[p], b)}" for p in presets
-                )
-                + " |"
-            )
+            md.append(f"| `{b}` | " + " | ".join(f"{verdict(agent[p], b)} / {verdict(guard[p], b)}" for p in presets) + " |")
         md.append("")
 
-    ebpf = {
-        p: [
-            json.loads(l)
-            for l in read(matrix / p / "ebpf.jsonl").splitlines()
-            if l.strip()
-        ]
-        for p in presets
-    }
+    ebpf = {p: [json.loads(l) for l in read(matrix / p / "ebpf.jsonl").splitlines() if l.strip()] for p in presets}
     if any(ebpf.values()):
         md += [
             "## Kernel trace (eBPF)",
@@ -275,11 +217,7 @@ def main() -> int:
             )
         md.append("")
 
-    status = (
-        ["**Failed stages:** " + ", ".join(f"`{f}`" for f in failed), ""]
-        if failed
-        else ["**Every stage passed.**", ""]
-    )
+    status = ["**Failed stages:** " + ", ".join(f"`{f}`" for f in failed), ""] if failed else ["**Every stage passed.**", ""]
     md[status_at:status_at] = status
     (matrix / "summary.md").write_text("\n".join(md), encoding="utf-8")
     print("\n".join(md))

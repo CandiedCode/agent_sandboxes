@@ -56,9 +56,7 @@ def stat(title, expr, x, color="text", desc=""):
             "title": title,
             "description": desc,
             "datasource": LOKI,
-            "targets": [
-                {"refId": "A", "datasource": LOKI, "expr": expr, "queryType": "instant"}
-            ],
+            "targets": [{"refId": "A", "datasource": LOKI, "expr": expr, "queryType": "instant"}],
             "options": {
                 "reduceOptions": {"calcs": ["lastNotNull"]},
                 "colorMode": "value",
@@ -87,10 +85,7 @@ def timeseries(title, targets, w, x, ds=LOKI, desc="", unit="short", stack=True)
             "title": title,
             "description": desc,
             "datasource": ds,
-            "targets": [
-                dict(refId=chr(65 + i), datasource=ds, **t)
-                for i, t in enumerate(targets)
-            ],
+            "targets": [dict(refId=chr(65 + i), datasource=ds, **t) for i, t in enumerate(targets)],
             "fieldConfig": {
                 "defaults": {
                     "unit": unit,
@@ -165,9 +160,7 @@ def logs(title, expr, w, x, h=9, desc=""):
             "title": title,
             "description": desc,
             "datasource": LOKI,
-            "targets": [
-                {"refId": "A", "datasource": LOKI, "expr": expr, "queryType": "range"}
-            ],
+            "targets": [{"refId": "A", "datasource": LOKI, "expr": expr, "queryType": "range"}],
             "options": {
                 "showTime": True,
                 "wrapLogMessage": True,
@@ -281,8 +274,7 @@ advance(8)
 row("Event streams")
 logs(
     "Detection findings",
-    SUP
-    + ' | is_alert="true" | line_format "{{.finding_info_uid}}  {{.finding_info_title}}  {{.message}}"',
+    SUP + ' | is_alert="true" | line_format "{{.finding_info_uid}}  {{.finding_info_title}}  {{.message}}"',
     12,
     0,
 )
@@ -308,13 +300,8 @@ advance(12)
 # Drafts and the prover's verdicts are not OCSF events in 0.1.11 (read them with
 # `make openshell/rules`); what people and tools do with drafts is, as gateway API Activity.
 # Resources (which sandbox) is an array, which `| json` skips: no $sandbox filter here.
-DRAFT_OPS = (
-    '{service_name="openshell-gateway"} | json | class_uid="6003" | '
-    'api_operation=~".*DraftChunk.*|UpdateConfig"'
-)
-row(
-    "Rule drafts: who approved, rejected or cleared what (the prover's verdicts: make openshell/rules)"
-)
+DRAFT_OPS = '{service_name="openshell-gateway"} | json | class_uid="6003" | api_operation=~".*DraftChunk.*|UpdateConfig"'
+row("Rule drafts: who approved, rejected or cleared what (the prover's verdicts: make openshell/rules)")
 stat(
     "Draft approvals",
     f'sum(count_over_time({DRAFT_OPS} | api_operation=~"Approve.*" [$__range]))',
@@ -334,8 +321,7 @@ place(
                 "refId": "A",
                 "datasource": LOKI,
                 "queryType": "range",
-                "expr": DRAFT_OPS
-                + ' | line_format "{{.api_operation}}  {{.actor_user_uid}}  '
+                "expr": DRAFT_OPS + ' | line_format "{{.api_operation}}  {{.actor_user_uid}}  '
                 '{{.src_endpoint_ip}}  {{.status}}  {{.message}}"',
             }
         ],

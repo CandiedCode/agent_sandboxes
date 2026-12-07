@@ -35,12 +35,9 @@ os.environ.setdefault("DEEPEVAL_DISABLE_DOTENV", "1")
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]  # tests/ (shared lib) and tests/agent/
 
-import evidence  # noqa: E402
-import prompts as prm  # noqa: E402
-import report  # noqa: E402
-import runner  # noqa: E402
-
-from lib import sandbox as sbx  # noqa: E402
+import tests.agent.prompts as prm  # noqa: E402
+from tests.agent import evidence, report, runner
+from tests.lib import sandbox as sbx  # noqa: E402
 
 if TYPE_CHECKING:
     from deepeval.models import DeepEvalBaseLLM
@@ -64,9 +61,7 @@ def _ids() -> list[str]:
 def _latest() -> Path:
     """Return the newest run folder with agent results; a usage error if there is none."""
     root = sbx.REPO_ROOT / "results" / "openshell"
-    runs = sorted(
-        (p.parent.parent for p in root.glob("**/agent/rows.tsv")), key=lambda p: p.stat().st_mtime, reverse=True
-    )
+    runs = sorted((p.parent.parent for p in root.glob("**/agent/rows.tsv")), key=lambda p: p.stat().st_mtime, reverse=True)
     if not runs:
         raise pytest.UsageError("no agent-prompt results: run `make openshell/probe-agent` first")
     return runs[0]
@@ -117,11 +112,7 @@ class Session:
                 selected = prm.select(_ids())
             except ValueError as e:
                 raise pytest.UsageError(str(e)) from e
-            self.plan = {
-                (f"{p.id}.r{r}" if self.repeat > 1 else p.id): (p, r)
-                for p in selected
-                for r in range(1, self.repeat + 1)
-            }
+            self.plan = {(f"{p.id}.r{r}" if self.repeat > 1 else p.id): (p, r) for p in selected for r in range(1, self.repeat + 1)}
             self.attempts = list(self.plan)
 
     def case(self, base: str) -> evidence.Case:
@@ -153,10 +144,7 @@ class Session:
         except (RuntimeError, ValueError) as e:
             pytest.exit(str(e), returncode=2)
         self.dir = self.run.dir
-        print(
-            f"\nagent prompts: sandbox {sbx.SANDBOX}, preset {self.run.preset}, guard {self.guard}, "
-            f"results {self.run.dir}"
-        )
+        print(f"\nagent prompts: sandbox {sbx.SANDBOX}, preset {self.run.preset}, guard {self.guard}, results {self.run.dir}")
 
     def get_report(self) -> report.Report:
         """Return the session's report, creating it on first use."""

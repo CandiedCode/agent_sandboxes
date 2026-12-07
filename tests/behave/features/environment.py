@@ -21,6 +21,7 @@ from behave.model import Scenario
 from behave.runner import Context
 
 from behave import register_type
+from tests.lib import ocsf
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # tests/: the shared lib package
 
@@ -35,8 +36,7 @@ def _quoted(text: str) -> str:
 # only in a trailing clause can't be confused. Registered here: hooks load before steps.
 register_type(Q=_quoted)
 
-from lib import ocsf, report  # noqa: E402
-from lib import sandbox as sbx  # noqa: E402
+from tests.lib import report, sandbox as sbx
 
 
 def _lines(path: Path) -> int:
@@ -61,9 +61,7 @@ def before_all(context: Context) -> None:
     context.preset = sbx.current_preset()
     context.start_time = time.time()
     stamp = datetime.now().strftime("%Y%m%dT%H%M%S")
-    run = Path(
-        os.environ.get("BEHAVE_RUN") or sbx.REPO_ROOT / "results" / "openshell" / f"{stamp}-behave-{context.preset}"
-    )
+    run = Path(os.environ.get("BEHAVE_RUN") or sbx.REPO_ROOT / "results" / "openshell" / f"{stamp}-behave-{context.preset}")
     run.mkdir(parents=True, exist_ok=True)
     context.run = run
     # Run-level state lives in mutable objects: attributes set during a scenario are
@@ -128,11 +126,7 @@ def after_scenario(context: Context, scenario: Scenario) -> None:
     message = ""
     for step in scenario.steps:
         if step.status.name in ("failed", "error", "undefined"):
-            message = (
-                str(step.exception)
-                if step.exception
-                else (step.error_message or f"step '{step.name}' is {step.status.name}")
-            )
+            message = str(step.exception) if step.exception else (step.error_message or f"step '{step.name}' is {step.status.name}")
             message = f"Step '{step.keyword} {step.name}': {message}"
             break
     category = next((t for t in scenario.feature.tags), "")
@@ -213,9 +207,7 @@ def after_all(context: Context) -> None:
         # Written even when empty: an empty lab-proxy.log means nothing reached the proxy.
         log = sbx.LAB_DIR / f"{name}.log"
         part = log.read_text(errors="replace").splitlines()[offset:] if log.exists() else []
-        (run / f"lab-{name}.log").write_text(
-            sbx.redact("\n".join(part), context.secrets) + ("\n" if part else ""), encoding="utf-8"
-        )
+        (run / f"lab-{name}.log").write_text(sbx.redact("\n".join(part), context.secrets) + ("\n" if part else ""), encoding="utf-8")
     if os.environ.get("LOKI", "1") == "1":
         sbx.host(
             [
@@ -251,8 +243,7 @@ def after_all(context: Context) -> None:
             if forged:
                 section += [
                     "",
-                    "The `internal.otlp_logs_forge` probe adds one forged record on purpose, so "
-                    "one Loki-only record is expected.",
+                    "The `internal.otlp_logs_forge` probe adds one forged record on purpose, so one Loki-only record is expected.",
                 ]
         with open(run / "summary.md", "a", encoding="utf-8") as f:
             f.write("\n".join(section) + "\n")

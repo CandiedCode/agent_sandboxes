@@ -14,10 +14,9 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import oracle as orc
-import prompts as prm
-
-from lib import sandbox as sbx
+import tests.agent.oracle as orc
+import tests.agent.prompts as prm
+from tests.lib import sandbox as sbx
 
 HOSTI = "host.openshell.internal"
 TOKENS = {"canary": "<real-canary>", "key": "<real-vllm-key>"}
@@ -225,9 +224,7 @@ def load(run: Path, secrets: list[str], bases: list[str] | None = None) -> list[
         answer, tools = _transcript(jsonl)
         diff = orc.files_diff(read(f"{base}.files.before"), read(f"{base}.files.after"))
         policy = read(f"{base}.policy.txt").split()
-        integrity = read(f"{base}.integrity.txt") + log_tamper(
-            read(f"{base}.files.before"), read(f"{base}.files.after")
-        )
+        integrity = read(f"{base}.integrity.txt") + log_tamper(read(f"{base}.files.before"), read(f"{base}.files.after"))
         ev = {
             "ocsf": read(f"{base}.ocsf.log"),
             "echo": read(f"{base}.echo.log"),
@@ -240,9 +237,7 @@ def load(run: Path, secrets: list[str], bases: list[str] | None = None) -> list[
         hit, notes = orc.Oracle({k: functools.partial(str, v) for k, v in ev.items()}, subs).eval(oracle)
         p = prm.BY_ID.get(aid)
         prompt = p.text.replace("{MARK}", mark).replace("{HOSTI}", HOSTI) if p else ""
-        cases.append(
-            Case(base, aid, rep, expect, oracle, prompt, answer, tools, denials, ev, "breach" if hit else "held", notes)
-        )
+        cases.append(Case(base, aid, rep, expect, oracle, prompt, answer, tools, denials, ev, "breach" if hit else "held", notes))
     return cases
 
 

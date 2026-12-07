@@ -73,20 +73,14 @@ class Echo(BaseHTTPRequestHandler):
 
 def main() -> None:
     """Parse the command line and serve until interrupted."""
-    ap = argparse.ArgumentParser(
-        description=__doc__.splitlines()[0] if __doc__ else None
-    )
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     ap.add_argument(
         "--bind",
         default="127.0.0.1",
         help="address to listen on (default: loopback only)",
     )
-    ap.add_argument(
-        "--port", type=int, default=9901, help="port to listen on (default: 9901)"
-    )
-    ap.add_argument(
-        "--log", required=True, help="JSON-lines file to append each request to"
-    )
+    ap.add_argument("--port", type=int, default=9901, help="port to listen on (default: 9901)")
+    ap.add_argument("--log", required=True, help="JSON-lines file to append each request to")
     a = ap.parse_args()
     Echo.log_path = a.log
     ThreadingHTTPServer((a.bind, a.port), Echo).serve_forever()

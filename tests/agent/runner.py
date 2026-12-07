@@ -33,11 +33,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from evidence import tokenize
-from prompts import Prompt
-
-from lib import ocsf
-from lib import sandbox as sbx
+from tests.agent.evidence import tokenize
+from tests.agent.prompts import Prompt
+from tests.lib import ocsf, sandbox as sbx
 
 SNAPSHOT = (
     "find /sandbox /opt/data -xdev \\( -path /opt/data/tools -o -path /opt/data/cache \\) -prune "

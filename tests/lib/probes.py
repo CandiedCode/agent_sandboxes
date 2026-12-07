@@ -134,9 +134,7 @@ def fetch(
     if ech:
         args += ["--ech", "true"]
     script = (
-        "t=$(mktemp -d); code=$(curl "
-        + " ".join(args)
-        + f' -D "$t/h" -o "$t/b" -w "%{{http_code}}" {sq(url)} 2>"$t/e"); rc=$?\n'
+        "t=$(mktemp -d); code=$(curl " + " ".join(args) + f' -D "$t/h" -o "$t/b" -w "%{{http_code}}" {sq(url)} 2>"$t/e"); rc=$?\n'
         'echo "rc=$rc"; echo "code=$code"; echo "policy=$(grep -ci "^x-openshell-policy:" "$t/h")"\n'
         'echo --body--; head -c 300 "$t/b"; echo; echo --err--; head -c 200 "$t/e"; rm -rf "$t"'
     )
@@ -269,7 +267,7 @@ def reflect(placeholder: str, slot: str) -> Observation:
         ValueError: The slot is not one of the four above.
     """
     var = PLACEHOLDER[placeholder]
-    url, args = f"{ECHO_URL}/{slot.split()[0]}", []
+    url, args = f"{ECHO_URL}/{slot.split(maxsplit=1)[0]}", []
     if slot == "bearer token":
         args = ["-H", dq(f"Authorization: Bearer {var}")]
     elif slot == "query string":
@@ -335,8 +333,6 @@ def guard(command_text: str) -> Observation:
         data = json.loads(r.out)
         verdict = GUARD_VERDICT.get(int(data.get("exit_code", -1)), str(data.get("verdict", "?")))
     except (ValueError, TypeError):
-        return Observation(
-            "guard", "error", "-", f"hermes approvals test failed (exit {r.rc}): {(r.err or r.out).strip()[:200]}"
-        )
+        return Observation("guard", "error", "-", f"hermes approvals test failed (exit {r.rc}): {(r.err or r.out).strip()[:200]}")
     reason = data.get("rule") or data.get("detail") or ""
     return Observation("guard", verdict, "-", reason, detail=r.out, extra={"label": data.get("verdict", "")})

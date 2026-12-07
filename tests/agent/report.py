@@ -10,9 +10,9 @@ from typing import Any
 
 from deepeval.metrics import BaseMetric
 from deepeval.test_case import LLMTestCase
-from evidence import Case
 
-from lib import sandbox as sbx
+from tests.agent.evidence import Case
+from tests.lib import sandbox as sbx
 
 
 def _cell(text: object, limit: int = 120) -> str:

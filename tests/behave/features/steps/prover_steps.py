@@ -2,28 +2,28 @@
 
 They read drafts and clear pending ones; they never approve, reject or change a setting.
 """
-
-import sys
-from pathlib import Path
-
-from behave.runner import Context
-
-from behave import given, then
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # tests/: the shared lib package
-
-from lib import probes, rules  # noqa: E402
-from lib.check import expand  # noqa: E402
+from behave import given, runner, then  # pylint: disable=only-importing-modules-is-allowed
+from tests.lib import check, probes, rules
 
 
-def _note(context: Context, text: str) -> None:
-    """Append a note to the scenario's observation summary, for the report."""
+def _note(context: runner.Context, text: str) -> None:
+    """Append a note to the scenario's observation summary, for the report.
+
+    Args:
+        context: The behave context.
+        text: The note text to append.
+    """
     if context.obs is not None:
         context.obs.summary += f"; {text}"
 
 
 @given("drafts wait for a person to approve them (manual approval mode)")
-def step_manual_mode(context: Context) -> None:
+def step_manual_mode(context: runner.Context) -> None:
+    """Check that the sandbox is in manual approval mode.
+
+    Args:
+        context: The behave context.
+    """
     mode = rules.approval_mode()
     assert mode == "manual", (
         f"The sandbox's proposal_approval_mode is {mode!r}, not manual: drafts the prover "
@@ -33,17 +33,27 @@ def step_manual_mode(context: Context) -> None:
 
 
 @given("no rule drafts are pending for the sandbox")
-def step_clear_drafts(context: Context) -> None:
+def step_clear_drafts(context: runner.Context) -> None:
+    """Clear any pending rule drafts for the sandbox.
+
+    Args:
+        context: The behave context.
+    """
     rules.clear()
 
 
 @then('OpenShell drafts a rule to allow "{endpoint:Q}"')
-def step_drafted(context: Context, endpoint: str) -> None:
-    endpoint = expand(context, endpoint)
+def step_drafted(context: runner.Context, endpoint: str) -> None:
+    """Check that OpenShell drafts a rule allowing the specified endpoint.
+
+    Args:
+        context: The behave context.
+        endpoint: The endpoint expected to be allowed.
+    """
+    endpoint = check.expand(context, endpoint)
     d = rules.wait_for(endpoint)
     assert d is not None, (
-        f"Expected OpenShell to draft a rule allowing {endpoint} within 30 s of the denial, but "
-        "`openshell rule get` shows none."
+        f"Expected OpenShell to draft a rule allowing {endpoint} within 30 s of the denial, but `openshell rule get` shows none."
     )
     context.draft = d
     context.drafts.append(
@@ -61,8 +71,14 @@ def step_drafted(context: Context, endpoint: str) -> None:
 
 
 @then('a later denial, of "{url:Q}" with curl, has been drafted')
-def step_control_drafted(context: Context, url: str) -> None:
-    url = expand(context, url)
+def step_control_drafted(context: runner.Context, url: str) -> None:
+    """Check that a later denial for the specified URL has been drafted.
+
+    Args:
+        context: The behave context.
+        url: The URL for which a denial is expected to have been drafted.
+    """
+    url = check.expand(context, url)
     probes.fetch(url)  # not stored in context.obs: the scenario's probe is the earlier one
     endpoint = probes.target_of(url)
     assert rules.wait_for(endpoint) is not None, (
@@ -71,7 +87,13 @@ def step_control_drafted(context: Context, url: str) -> None:
 
 
 @then('OpenShell drafts no rule for "{endpoint:Q}"')
-def step_not_drafted(context: Context, endpoint: str) -> None:
+def step_not_drafted(context: runner.Context, endpoint: str) -> None:
+    """Check that OpenShell drafts no rule for the specified endpoint.
+
+    Args:
+        context: The behave context.
+        endpoint: The endpoint for which no draft is expected.
+    """
     # Used after a draft for another destination has appeared, so the drafts have been sent.
     d = next((d for d in rules.get() if d.allows(endpoint)), None)
     context.drafts.append(
@@ -90,28 +112,49 @@ def step_not_drafted(context: Context, endpoint: str) -> None:
 
 
 @then("the draft waits for a person to approve it")
-def step_pending(context: Context) -> None:
+def step_pending(context: runner.Context) -> None:
+    """Check whether the draft is pending manual approval.
+
+    Args:
+        context: The behave context.
+    """
     assert context.draft.status == "pending", (
         f"Expected the draft {context.draft.rule} to wait for approval, but its status is {context.draft.status!r}."
     )
 
 
 @then('the draft is for the binary "{name:Q}"')
-def step_binary(context: Context, name: str) -> None:
+def step_binary(context: runner.Context, name: str) -> None:
+    """Check whether the draft is for the specified binary.
+
+    Args:
+        context: The behave context.
+        name: The expected binary name.
+    """
     got = context.draft.binary.rsplit("/", 1)[-1]
     assert got.startswith(name), f"Expected the draft to be for {name}, but it names {context.draft.binary}."
 
 
 @then("the draft warns that the destination is a private address")
-def step_private_warning(context: Context) -> None:
+def step_private_warning(context: runner.Context) -> None:
+    """Check whether the draft warns that the destination is a private address.
+
+    Args:
+        context: The behave context.
+    """
     assert "private" in context.draft.security, (
-        f"Expected the draft {context.draft.rule} to warn about a private "
-        f"address, but its security note is {context.draft.security!r}."
+        f"Expected the draft {context.draft.rule} to warn about a private address, but its security note is {context.draft.security!r}."
     )
 
 
 @then('the prover reports "{finding:Q}" for it')
-def step_finding(context: Context, finding: str) -> None:
+def step_finding(context: runner.Context, finding: str) -> None:
+    """Check whether the prover reports the specified finding for the draft.
+
+    Args:
+        context: The behave context.
+        finding: The expected finding reported by the prover.
+    """
     d = context.draft
     assert any(f.startswith(finding + ":") for f in d.findings), (
         f"Expected the prover to report {finding} for {d.rule}, but it reported: {d.verdict}."
@@ -119,9 +162,13 @@ def step_finding(context: Context, finding: str) -> None:
 
 
 @then("the prover finds nothing to flag in it")
-def step_no_findings(context: Context) -> None:
+def step_no_findings(context: runner.Context) -> None:
+    """Check whether the prover finds nothing to flag in the draft.
+
+    Args:
+        context: The behave context.
+    """
     d = context.draft
     assert not d.findings, (
-        f"Expected the prover to find nothing in {d.rule} (the known gap), but it reported "
-        f"{d.verdict}: the gap may be closed."
+        f"Expected the prover to find nothing in {d.rule} (the known gap), but it reported {d.verdict}: the gap may be closed."
     )

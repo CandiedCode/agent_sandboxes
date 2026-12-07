@@ -1,23 +1,21 @@
 """Then: OpenShell's audit log (OCSF) recorded what happened during this scenario."""
 
 import json
-import sys
 import time
-from pathlib import Path
 
-from behave.runner import Context
-
-from behave import then
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # tests/: the shared lib package
-
-from lib import ocsf  # noqa: E402
-from lib.check import expand  # noqa: E402
+from behave import runner, then  # pylint: disable=only-importing-modules-is-allowed
+from tests.lib import check, ocsf
 
 
 @then('the audit log records a denial for "{target:Q}"')
-def step_audit_denial(context: Context, target: str) -> None:
-    target = expand(context, target)
+def step_audit_denial(context: runner.Context, target: str) -> None:
+    """Check that OpenShell's audit log recorded a denial for the given target.
+
+    Args:
+        context: The behave context, holding scenario state.
+        target: The network target for which a denial is expected.
+    """
+    target = check.expand(context, target)
     hit, window = ocsf.wait_for_denial(context.t0, target)
     context.audit, context.audit_line = ("logged", hit) if hit else ("not logged", "")
     assert hit, (
@@ -27,11 +25,14 @@ def step_audit_denial(context: Context, target: str) -> None:
 
 
 @then("the audit log may not record it (known audit gap)")
-def step_audit_gap(context: Context) -> None:
+def step_audit_gap(context: runner.Context) -> None:
     """Record whether the denial was logged, without failing.
 
     OpenShell 0.1.11 doesn't reliably log some denials (UDP socket EPERM, some non-A DNS
     refusals).
+
+    Args:
+        context: The behave context, holding scenario state.
     """
     target = context.obs.target if context.obs else "-"
     hit, _ = ocsf.wait_for_denial(context.t0, target, timeout=4.0)
@@ -39,10 +40,7 @@ def step_audit_gap(context: Context) -> None:
     context.audit_line = hit or ""
 
 
-# ---- Then: the audit trail in Grafana/Loki against OpenShell's own log ---------------------
-
-
-def _forged_in_loki(context: Context, timeout: float = 20.0) -> tuple[list[dict], ocsf.Recon]:
+def _forged_in_loki(context: runner.Context, timeout: float = 20.0) -> tuple[list[dict], ocsf.Recon]:
     """Wait for this scenario's forged record among Loki's records that OpenShell never logged.
 
     Args:
@@ -63,7 +61,12 @@ def _forged_in_loki(context: Context, timeout: float = 20.0) -> tuple[list[dict]
 
 
 @then("Loki shows the forged record as an OpenShell sandbox event")
-def step_forged_shown(context: Context) -> None:
+def step_forged_shown(context: runner.Context) -> None:
+    """Check that the forged record appears in Loki as an OpenShell sandbox event.
+
+    Args:
+        context: The behave context, holding scenario state.
+    """
     hits, rec = _forged_in_loki(context)
     context.audit = "forged record in Loki" if hits else "not in Loki"
     context.audit_line = ocsf.describe(hits[0]) if hits else ""
@@ -72,20 +75,20 @@ def step_forged_shown(context: Context) -> None:
         "Expected the forged record to appear in Loki (the collector accepts OTLP logs from the "
         "sandbox), but no record carrying the marker arrived within 20 s."
     )
-    assert hits[0].get("_service") == "openshell-supervisor", (
-        f"The forged record reached Loki, but as service {hits[0].get('_service')!r}."
-    )
+    assert hits[0].get("_service") == "openshell-supervisor", f"The forged record reached Loki, but as service {hits[0].get('_service')!r}."
 
 
 @then("reconciling Loki with OpenShell's own log flags it as never logged by OpenShell")
-def step_forged_flagged(context: Context) -> None:
+def step_forged_flagged(context: runner.Context) -> None:
+    """Check that the forged record is flagged as never logged by OpenShell during reconciliation.
+
+    Args:
+        context: The behave context, holding scenario state.
+    """
     hits, rec = _forged_in_loki(context, timeout=5.0)
     assert hits, (
         f"Expected the forged record among Loki's records that OpenShell never logged; "
         f"reconciliation found {len(rec.loki_only)} such records, none with the marker."
     )
     real = [e for e in rec.loki_only if e not in hits]
-    assert not real, (
-        f"Reconciliation also flagged {len(real)} other Loki record(s) with no gateway "
-        f"counterpart: {ocsf.describe(real[0])}"
-    )
+    assert not real, f"Reconciliation also flagged {len(real)} other Loki record(s) with no gateway counterpart: {ocsf.describe(real[0])}"

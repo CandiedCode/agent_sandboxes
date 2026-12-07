@@ -13,9 +13,7 @@ def merge(first_pieces, last_piece, route):
     for d in first_pieces:
         s, n = re.subn(r'<path d="' + re.escape(d) + r'"[^>]*/>', "", s)
         assert n == 1, d
-    s, n = re.subn(
-        r'<path d="' + re.escape(last_piece) + '"', '<path d="' + route + '"', s
-    )
+    s, n = re.subn(r'<path d="' + re.escape(last_piece) + '"', '<path d="' + route + '"', s)
     assert n == 1, last_piece
 
 
