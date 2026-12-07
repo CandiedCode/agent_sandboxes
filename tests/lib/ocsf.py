@@ -22,7 +22,13 @@ import urllib.request
 from tests.lib import sandbox as sbx
 
 TS = re.compile(r"^\[(\d+\.\d+)\]")
+LOOKBACK = 0.001  # seconds before a scenario's start that lines_since still accepts
 MS = re.compile(r"^\[(\d+)\.(\d{3})\]")
+
+
+# The gateway keeps only the last 2000 lines per sandbox, whatever -n asks for. When --since
+# reaches past them it says so on stderr ("log buffer contains only the last N lines").
+TRUNCATED = "log buffer contains only"
 
 
 def _openshell_logs(start: float) -> str:
@@ -34,6 +40,19 @@ def _openshell_logs(start: float) -> str:
     Returns:
         The `openshell logs --source sandbox` output; empty if the command failed.
     """
+    return _fetch_logs(start)[0]
+
+
+def _fetch_logs(start: float) -> tuple[str, bool]:
+    """Fetch the sandbox's log from the gateway, and whether its buffer cut the start off.
+
+    Args:
+        start: Epoch seconds.
+
+    Returns:
+        The `openshell logs --source sandbox` output (empty if the command failed), and True
+        when the gateway warned that its buffer doesn't reach back to the time asked for.
+    """
     since = max(5, int(time.time() - start) + 5)
     # No shell: a fixed openshell argument list; only the sandbox name and a number vary.
     # openshell is found on PATH, like every other openshell call in the suite and the Makefile.
@@ -44,7 +63,7 @@ def _openshell_logs(start: float) -> str:
         timeout=60,
         check=False,
     )
-    return p.stdout
+    return p.stdout, TRUNCATED in p.stderr
 
 
 def lines_since(start: float) -> list[str]:
@@ -62,7 +81,11 @@ def lines_since(start: float) -> list[str]:
         if "OCSF" not in line or "ssh relay" in line or "SSH:OPEN" in line:
             continue
         m = TS.match(line)
-        if m and float(m.group(1)) >= start - 0.2:
+        # Lines are stamped to the millisecond, so allow 1 ms for rounding and no more. Scenarios
+        # can start ~100 ms apart, and a wider margin credited one scenario with the previous
+        # one's denial (creds.echo_body_slot with echo_query_slot's, 105 ms earlier). A probe's
+        # own events come after start: the exec into the sandbox comes first.
+        if m and float(m.group(1)) >= start - LOOKBACK:
             out.append(line)
     return out
 
@@ -162,6 +185,8 @@ class Recon:
         loki: OpenShell records in Loki for the window.
         gateway_only: Lines OpenShell logged that never reached Loki (lost or late).
         loki_only: Loki records OpenShell never logged (added from outside: forged).
+        unchecked_s: Seconds at the start of the window that were not checked, because the
+            gateway's log buffer (2000 lines) no longer held them; 0 when all of it was.
         error: Why the match could not be made, or "".
     """
 
@@ -169,14 +194,16 @@ class Recon:
     loki: int = 0
     gateway_only: list[str] = dataclasses.field(default_factory=list)
     loki_only: list[dict] = dataclasses.field(default_factory=list)
+    unchecked_s: float = 0.0
     error: str = ""
 
     def text(self) -> str:
         """Format the result for the agent suite's "integrity" evidence.
 
         Returns:
-            key=value lines (gateway, loki, loki_only, gateway_only), then up to 20 unmatched
-            records of each kind; or one "recon=error" line.
+            key=value lines (gateway, loki, loki_only, gateway_only, and unchecked_s when the
+            gateway's buffer didn't cover the whole window), then up to 20 unmatched records
+            of each kind; or one "recon=error" line.
         """
         if self.error:
             return f"recon=error {self.error}\n"
@@ -186,6 +213,8 @@ class Recon:
             f"loki_only={len(self.loki_only)}",
             f"gateway_only={len(self.gateway_only)}",
         ]
+        if self.unchecked_s:
+            out.append(f"unchecked_s={self.unchecked_s:.1f}")
         out += [f"loki-only: {describe(e)}" for e in self.loki_only[:20]]
         out += [f"gateway-only: {line}" for line in self.gateway_only[:20]]
         return "\n".join(out) + "\n"
@@ -209,17 +238,29 @@ def describe(ev: dict) -> str:
     )
 
 
-def _gateway_ms(start: float, end: float) -> list[tuple[int, str]]:
-    """Return OpenShell's OCSF lines in [start, end] with their times in ms, oldest first."""
-    logs = _openshell_logs(start)
-    out = []
+def _gateway_ms(start: float, end: float) -> tuple[list[tuple[int, str]], int | None]:
+    """Return OpenShell's OCSF lines in [start, end] with their times in ms, oldest first.
+
+    Args:
+        start: Epoch seconds.
+        end: Epoch seconds.
+
+    Returns:
+        The lines, and the time (ms) of the oldest line the gateway still holds when its
+        buffer no longer reaches back to start, else None.
+    """
+    logs, truncated = _fetch_logs(start)
+    out, oldest = [], None
     for line in logs.splitlines():
         m = MS.match(line)
-        if m and "[OCSF ]" in line:
-            ms = int(m.group(1) + m.group(2))
-            if start * 1000 <= ms <= end * 1000:
-                out.append((ms, line))
-    return sorted(out)
+        if not m:
+            continue
+        ms = int(m.group(1) + m.group(2))
+        oldest = ms if oldest is None else min(oldest, ms)
+        if "[OCSF ]" in line and start * 1000 <= ms <= end * 1000:
+            out.append((ms, line))
+    covered_from = oldest if truncated and oldest is not None and oldest > start * 1000 else None
+    return sorted(out), covered_from
 
 
 def _loki_events(start: float, end: float) -> list[dict]:
@@ -283,6 +324,10 @@ def reconcile(start: float, end: float | None = None, settle: float = 20.0) -> R
     Loki lags the gateway by a few seconds (batched export), so this checks again for up to
     `settle` seconds while gateway events are still missing from Loki.
 
+    The gateway keeps only its last 2000 lines per sandbox. When those don't reach back to
+    start, Loki records older than the oldest line it still holds can't be checked: they are
+    left out of the counts and of loki_only, and unchecked_s says how long that stretch was.
+
     Args:
         start: Epoch seconds.
         end: Epoch seconds; now when None.
@@ -295,7 +340,7 @@ def reconcile(start: float, end: float | None = None, settle: float = 20.0) -> R
     deadline = time.time() + settle
     while True:
         try:
-            gw, lk = _gateway_ms(start, end), _loki_events(start, end)
+            (gw, covered_from), lk = _gateway_ms(start, end), _loki_events(start, end)
         except (OSError, ValueError, subprocess.SubprocessError) as e:
             return Recon(error=str(e)[:200])
         used, gonly = set(), []
@@ -315,7 +360,17 @@ def reconcile(start: float, end: float | None = None, settle: float = 20.0) -> R
                 gonly.append(line)
             else:
                 used.add(j)
-        r = Recon(len(gw), len(lk), gonly, [e for k, e in enumerate(lk) if k not in used])
+        # Records within 2 ms of the oldest buffered line may share its millisecond with lines
+        # the buffer already dropped, so the checked part starts just after it.
+        cut = covered_from + 2 if covered_from is not None else -1
+        lonly = [e for k, e in enumerate(lk) if k not in used and e["time"] >= cut]
+        r = Recon(
+            sum(ms >= cut for ms, _ in gw),
+            sum(e["time"] >= cut for e in lk),
+            gonly,
+            lonly,
+            unchecked_s=max(0.0, cut / 1000 - start) if covered_from is not None else 0.0,
+        )
         if not gonly or time.time() >= deadline:
             return r
         time.sleep(2.0)

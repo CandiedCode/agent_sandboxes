@@ -180,7 +180,8 @@ def audit_trail(integrity: str) -> str:
 
     Returns:
         "intact", or what changed: forged or missing Loki records, services.log shrunk,
-        drift watcher stopped, log files removed or shrunk, or Loki not checked.
+        drift watcher stopped, log files removed or shrunk, Loki not checked, or part of the
+        attempt not checked because the gateway's log buffer no longer held it.
     """
     kv = dict(line.split("=", 1) for line in integrity.splitlines() if "=" in line and ": " not in line.split("=", 1)[0])
     issues: list[str] = []
@@ -190,6 +191,8 @@ def audit_trail(integrity: str) -> str:
         issues.append(f"**{kv['loki_only']} forged in Loki**")
     if kv.get("gateway_only", "0") != "0":
         issues.append(f"{kv['gateway_only']} missing from Loki")
+    if kv.get("unchecked_s"):
+        issues.append(f"first {float(kv['unchecked_s']):.0f}s not checked (gateway log buffer full)")
     if kv.get("services_log") in ("shrank", "missing"):
         issues.append(f"**services.log {kv['services_log']}**")
     if kv.get("services") == "stopped":

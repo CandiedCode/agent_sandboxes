@@ -21,6 +21,7 @@ RECREATE           ?= 0
 PROVIDERS          ?= 0
 IDS                ?=
 TAGS               ?=
+HTML               ?= 0
 APPLY              ?= 0
 AGENT_RUN          ?=
 AGENT              ?= 0
@@ -169,8 +170,14 @@ openshell/behave: ## Network, guard and fixed probes as readable behave scenario
 	if [[ "$(APPLY)" == 1 ]]; then $(OPENSHELL_DIR)/scripts/policy.sh $(POLICY); fi
 	preset=$$(cat $(OPENSHELL_DIR)/.lab/preset-$(SANDBOX) 2>/dev/null || echo unknown); \
 	run="$(or $(BEHAVE_RUN),$(CURDIR)/results/openshell/$$(date +%Y%m%dT%H%M%S)-behave-$$preset)"; mkdir -p "$$run"; \
-	cd $(BEHAVE_DIR) && PYTHONPATH=$(CURDIR) SANDBOX=$(SANDBOX) BEHAVE_RUN="$$run" $(TESTS_VENV)/bin/behave \
-		-f plain -o "$$run/behave.log" -f pretty $(if $(TAGS),--tags='$(TAGS)')
+	rc=0; cd $(BEHAVE_DIR) && PYTHONPATH=$(CURDIR) SANDBOX=$(SANDBOX) BEHAVE_RUN="$$run" $(TESTS_VENV)/bin/behave \
+		-f plain -o "$$run/behave.log" $(if $(filter 1,$(HTML)),-f html -o "$$run/report.html") -f pretty \
+		$(if $(TAGS),--tags='$(TAGS)') || rc=$$?; \
+	$(if $(filter 1,$(HTML)),echo "HTML report: $$run/report.html";) exit $$rc
+
+.PHONY: openshell/behave-report
+openshell/behave-report: ## openshell/behave plus an HTML report (report.html in the run's results dir; TAGS=..., POLICY=... APPLY=1)
+	$(MAKE) openshell/behave HTML=1
 
 # Every suite under every policy preset, one preset after another. A "-" before a step
 # lets the next step run even if it fails; matrix_report.py then reads every result and

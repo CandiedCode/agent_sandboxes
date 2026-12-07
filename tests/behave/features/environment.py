@@ -255,6 +255,13 @@ def after_all(context: runner.Context) -> None:
                 "|---|---|---|---|",
                 f"| {rec.gateway} | {rec.loki} | {len(rec.loki_only)} | {len(rec.gateway_only)} |",
             ]
+            if rec.unchecked_s:
+                section += [
+                    "",
+                    f"⚠ The first {rec.unchecked_s:.0f}s of the run were not checked: OpenShell keeps only "
+                    "the last 2000 log lines per sandbox, and the older ones were gone by the end of "
+                    "the run. The counts cover the rest of the run only.",
+                ]
             if forged:
                 section += [
                     "",
