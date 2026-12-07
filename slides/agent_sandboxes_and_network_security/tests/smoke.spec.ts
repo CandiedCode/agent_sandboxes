@@ -13,7 +13,12 @@ function watch(page: Page): string[] {
   page.on('pageerror', e => note(`JavaScript error: ${e.message}`))
   page.on('console', m => { if (m.type() === 'error') note(`console error: ${m.text()}`) })
   // Only the deck's own files: a slow external font or CDN shouldn't fail the build.
-  page.on('requestfailed', r => { if (r.url().startsWith(origin)) note(`request failed: ${r.url()}`) })
+  // A <video> with preload="metadata" asks for the whole file, reads the header and cancels the
+  // rest (net::ERR_ABORTED): normal, not a failure. Broken videos are caught below instead.
+  page.on('requestfailed', r => {
+    const aborted = r.resourceType() === 'media' && r.failure()?.errorText === 'net::ERR_ABORTED'
+    if (r.url().startsWith(origin) && !aborted) note(`request failed: ${r.url()}`)
+  })
   page.on('response', r => { if (r.url().startsWith(origin) && r.status() >= 400) note(`HTTP ${r.status()}: ${r.url()}`) })
   return problems
 }
@@ -47,10 +52,16 @@ test('every slide renders without errors', async ({ page }) => {
         // <InlineSvg> fetches its file; a missing one comes back as index.html with status 200
         // (the single-page-app fallback, here and on Netlify), so check an <svg> arrived.
         emptySvgs: [...el.querySelectorAll('.inline-svg')].filter(div => !div.querySelector('svg')).length,
+        // A missing video also comes back as index.html (status 200), which the browser can't
+        // decode: the element reports an error, or no source it can use (networkState 3).
+        brokenVideos: [...el.querySelectorAll('video')]
+          .filter(v => v.error !== null || v.networkState === HTMLMediaElement.NETWORK_NO_SOURCE)
+          .map(v => v.currentSrc || v.querySelector('source')?.getAttribute('src')),
       }))
       expect.soft(content.text + content.media, `slide ${no} is empty`).toBeGreaterThan(0)
       expect.soft(content.broken, `slide ${no} has images that didn't load`).toEqual([])
       expect.soft(content.emptySvgs, `slide ${no} has <InlineSvg> diagrams that didn't load`).toBe(0)
+      expect.soft(content.brokenVideos, `slide ${no} has videos that didn't load`).toEqual([])
       expect.soft(problems.slice(before), `slide ${no}`).toEqual([])
     })
   }
