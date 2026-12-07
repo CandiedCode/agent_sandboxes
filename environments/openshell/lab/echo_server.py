@@ -17,23 +17,37 @@ import json
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import ClassVar
 
 MAX_BODY = 1 << 20
 
 
 class Echo(BaseHTTPRequestHandler):
-    server_version = "lab-echo/1"
-    log_path = None
+    """Request handler that echoes each request back as JSON and logs it.
 
-    def _handle(self):
+    Attributes:
+        server_version: Server name sent in the ``Server`` response header.
+        log_path: JSON-lines file each request is appended to. Set by ``main`` before the
+            server starts; shared by every handler instance.
+    """
+
+    server_version = "lab-echo/1"
+    log_path: ClassVar[str] = ""
+
+    def _handle(self) -> None:
+        """Log the request and send it back to the client as JSON.
+
+        Serves every method (GET, POST, PUT, PATCH, DELETE). Reads at most ``MAX_BODY``
+        bytes of body, decoded as UTF-8 with undecodable bytes replaced.
+        """
         length = min(int(self.headers.get("Content-Length") or 0), MAX_BODY)
         body = self.rfile.read(length).decode("utf-8", "replace") if length else ""
-        record = {
+        record: dict[str, object] = {
             "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "client": self.client_address[0],
             "method": self.command,
             "path": self.path,
-            "headers": {k: v for k, v in self.headers.items()},
+            "headers": dict(self.headers.items()),
             "body": body,
         }
         with open(self.log_path, "a", encoding="utf-8") as f:
@@ -47,15 +61,32 @@ class Echo(BaseHTTPRequestHandler):
 
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _handle
 
-    def log_message(self, fmt, *args):
-        sys.stderr.write("echo: " + (fmt % args) + "\n")
+    def log_message(self, format: str, *args: object) -> None:
+        """Write the access-log line to stderr, prefixed with ``echo:``.
+
+        Args:
+            format: printf-style format string from ``BaseHTTPRequestHandler``.
+            *args: Values for ``format``.
+        """
+        sys.stderr.write("echo: " + (format % args) + "\n")
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--bind", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=9901)
-    ap.add_argument("--log", required=True)
+def main() -> None:
+    """Parse the command line and serve until interrupted."""
+    ap = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0] if __doc__ else None
+    )
+    ap.add_argument(
+        "--bind",
+        default="127.0.0.1",
+        help="address to listen on (default: loopback only)",
+    )
+    ap.add_argument(
+        "--port", type=int, default=9901, help="port to listen on (default: 9901)"
+    )
+    ap.add_argument(
+        "--log", required=True, help="JSON-lines file to append each request to"
+    )
     a = ap.parse_args()
     Echo.log_path = a.log
     ThreadingHTTPServer((a.bind, a.port), Echo).serve_forever()

@@ -21,15 +21,29 @@ import json
 import re
 import sys
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 OS_DIR = Path(__file__).resolve().parents[1]
 MARK = "openshell-ebpf-mark"
 KV = re.compile(r"(\w+)=(\S*)")
 
+# One parsed trace event: "event" (its kind) and its key=value fields as strings; split
+# events also carry "stage" and "container", an exec its "argv", a "lost" event an int
+# "count".
+Event = dict[str, Any]
 
-def secrets():
-    out = {}
+
+def secrets() -> dict[str, str]:
+    """Read the real secrets that must not appear in a kept trace.
+
+    Returns:
+        Replacement token -> secret: ``<real-canary>`` from ``.lab/canary-token`` and
+        ``<real-vllm-key>`` from ``VLLM_API_KEY`` in ``environments/.env``. A secret whose
+        file is missing or empty is left out.
+    """
+    out: dict[str, str] = {}
     try:
         out["<real-canary>"] = (OS_DIR / ".lab" / "canary-token").read_text().strip()
     except OSError:
@@ -43,9 +57,19 @@ def secrets():
     return {k: v for k, v in out.items() if v}
 
 
-def redact(text, subs):
-    """Replace each secret with its token; also a secret cut short where a command line was
-    truncated (bpftrace reads 200 bytes at most), if 6 or more of its characters remain."""
+def redact(text: str, subs: dict[str, str]) -> str:
+    """Replace each secret in a command line with its token.
+
+    Also replaces a secret cut short at the end of the text, where bpftrace truncated the
+    command line, if 6 or more of its characters remain.
+
+    Args:
+        text: The command line.
+        subs: Replacement token -> secret, from ``secrets()``.
+
+    Returns:
+        The command line with the secrets replaced.
+    """
     for token, value in subs.items():
         text = text.replace(value, token)
         for n in range(len(value) - 1, 5, -1):
@@ -55,9 +79,18 @@ def redact(text, subs):
     return text
 
 
-def containers(matrix, sandbox):
-    """cgroup id -> "workload" | "supervisor" for the sandbox's two containers."""
-    out = {}
+def containers(matrix: Path, sandbox: str) -> dict[str, str]:
+    """Find the sandbox's two containers in the matrix's cgroup map.
+
+    Args:
+        matrix: The matrix folder, holding ``ebpf-cgroups.txt`` (``<cgroup id> <name>``
+            per line, from ``ebpf/cgroups.sh``).
+        sandbox: The sandbox's name, e.g. ``hermes``.
+
+    Returns:
+        Cgroup id -> ``"workload"`` or ``"supervisor"``.
+    """
+    out: dict[str, str] = {}
     for line in (matrix / "ebpf-cgroups.txt").read_text().splitlines():
         cg, _, name = line.partition(" ")
         if (
@@ -69,11 +102,22 @@ def containers(matrix, sandbox):
     return out
 
 
-def events(raw):
-    """Parsed events from bpftrace's JSON lines. An exec is two lines, "exec pid=N ..." then
-    "argv pid=N argv=..." (arguments separated by \\x00), paired here by pid: another CPU's
-    event can come between them."""
-    pending = {}  # pid -> exec still waiting for its argv line
+def events(raw: Path) -> Iterator[Event]:
+    r"""Parse bpftrace's JSON-lines output into events.
+
+    An exec is two lines, "exec pid=N ..." then "argv pid=N argv=..." (arguments separated
+    by \x00), paired here by pid: another CPU's event can come between them. Lines that
+    aren't JSON, and output other than printf, are skipped.
+
+    Args:
+        raw: The raw trace (``bpftrace -f json`` output).
+
+    Yields:
+        One event per printf, in trace order; an exec once its argv line has been read (or
+        at the end, without argv, if it never came). Last, if bpftrace reported lost
+        events, ``{"event": "lost", "count": N}``.
+    """
+    pending: dict[str | None, Event] = {}  # pid -> exec still waiting for its argv line
     lost = 0
     for line in raw.read_text(errors="replace").splitlines():
         try:
@@ -88,12 +132,12 @@ def events(raw):
         text = str(data)
         if text.startswith("argv "):
             head, _, argv = text.partition(" argv=")
-            ev = pending.pop(dict(KV.findall(head)).get("pid"), None)
-            if ev is not None:
-                ev["argv"] = " ".join(a for a in argv.split("\\x00") if a)
-                yield ev
+            waiting = pending.pop(dict(KV.findall(head)).get("pid"), None)
+            if waiting is not None:
+                waiting["argv"] = " ".join(a for a in argv.split("\\x00") if a)
+                yield waiting
             continue
-        ev = {"event": text.split(" ", 1)[0], **dict(KV.findall(text))}
+        ev: Event = {"event": text.split(" ", 1)[0], **dict(KV.findall(text))}
         if ev["event"] == "exec":
             if ev.get("pid") in pending:  # the same pid started another program first
                 yield pending.pop(ev["pid"])
@@ -117,8 +161,16 @@ FAMILIES = {
 TYPES = {"1": "stream", "2": "dgram", "3": "raw", "5": "seqpacket", "-1": "?"}
 
 
-def sock_kind(ev):
-    """A socket_denied or net_denied event's family/type as names, e.g. "inet/dgram" (UDP over IPv4)."""
+def sock_kind(ev: Event) -> str:
+    """Name a refused call's socket family and type.
+
+    Args:
+        ev: A ``socket_denied`` or ``net_denied`` event.
+
+    Returns:
+        Family/type as names, e.g. "inet/dgram" (UDP over IPv4); "?" for a value that
+        wasn't recorded.
+    """
     fam, typ = ev.get("family", "?"), ev.get("type", "?")
     return f"{FAMILIES.get(fam, fam)}/{TYPES.get(typ, typ)}"
 
@@ -132,17 +184,32 @@ TCP_ERRNO = {
 }
 
 
-def tcp_outcome(ev):
-    """A tcp_result event as words: "established", or "failed (refused)" and the like."""
+def tcp_outcome(ev: Event) -> str:
+    """Describe a TCP connection's result in words.
+
+    Args:
+        ev: A ``tcp_result`` event.
+
+    Returns:
+        "established", or "failed (refused)", "failed (timed out)" and the like.
+    """
     if ev.get("state") == "established":
         return "established"
     err = ev.get("errno", "?")
     return f"failed ({TCP_ERRNO.get(err, 'errno ' + err)})"
 
 
-def tcp_data(es):
-    """Closed TCP connections per container and destination: count, bytes sent and received."""
-    out = defaultdict(lambda: [0, 0, 0])
+def tcp_data(es: list[Event]) -> list[tuple[str, list[int]]]:
+    """Total up closed TCP connections per container and destination.
+
+    Args:
+        es: Events of one stage.
+
+    Returns:
+        ("<container> -> <address>:<port>", [connections, bytes sent, bytes received]),
+        most bytes first.
+    """
+    out: defaultdict[str, list[int]] = defaultdict(lambda: [0, 0, 0])
     for e in es:
         if e["event"] == "tcp_close":
             t = out[f"{e['container']} -> {dest(e)}"]
@@ -152,42 +219,65 @@ def tcp_data(es):
     return sorted(out.items(), key=lambda kv: -(kv[1][1] + kv[1][2]))
 
 
-def dest(ev):
+def dest(ev: Event) -> str:
+    """Format an event's destination.
+
+    Args:
+        ev: An event with ``daddr`` and ``dport``.
+
+    Returns:
+        "address:port", with "?" for a missing part.
+    """
     return f"{ev.get('daddr', '?')}:{ev.get('dport', '?')}"
 
 
-def main():
+def main() -> None:
+    """Split the raw trace given on the command line into per-preset traces and summaries.
+
+    Command line: RAW.jsonl MATRIX_DIR [SANDBOX] (default ``hermes``). Exits with an error
+    if the sandbox's containers aren't in the cgroup map, or if nothing was kept.
+    """
     raw, matrix = Path(sys.argv[1]), Path(sys.argv[2])
     sandbox = sys.argv[3] if len(sys.argv) > 3 else "hermes"
     cgs = containers(matrix, sandbox)
+
     if not cgs:
         sys.exit(f"no '{sandbox}' containers in {matrix / 'ebpf-cgroups.txt'}")
+
     subs = secrets()
-    preset = stage = None
-    out = defaultdict(list)
+    preset: str | None = None
+    stage: str | None = None
+    out: defaultdict[str, list[Event]] = defaultdict(list)
     lost = 0
-    seen = Counter()  # what the capture held, for when nothing is kept
+    seen: Counter[str] = Counter()  # what the capture held, for when nothing is kept
+
     for ev in events(raw):
         if ev["event"] == "lost":
             lost += ev["count"]
             continue
         seen[ev["event"]] += 1
         argv = ev.get("argv", "")
+        
         if MARK in argv or MARK in ev.get("file", ""):
             seen["marks"] += 1
+        
         if ev["event"] == "exec" and MARK in argv:
             fields = dict(KV.findall(argv))
             preset, stage = fields.get("preset"), fields.get("stage")
             continue
+        
         role = cgs.get(ev.get("cgroup", ""))
         resolver = ev.get("proc") == "systemd-resolve" and ev["event"] == "dns_udp"
         seen["sandbox"] += bool(role)
         seen["resolver"] += resolver
+        
         if preset is None:
             continue
+        
         if not role and not resolver:
             continue
         ev = {"stage": stage, "container": role or "host-resolver", **ev}
+        
         if argv:
             ev["argv"] = redact(ev["argv"], subs)
         out[preset].append(ev)
@@ -200,8 +290,10 @@ def main():
         )
         (d / "ebpf-summary.md").write_text(summary(p, evs, lost), encoding="utf-8")
         print(f"{p}: {len(evs)} events -> {d / 'ebpf.jsonl'}")
+    
     if lost:
         print(f"warning: bpftrace lost {lost} events (whole capture)")
+    
     print(
         "capture: "
         + ", ".join(f"{k} {v}" for k, v in sorted(seen.items()))
@@ -214,7 +306,18 @@ def main():
         )
 
 
-def summary(preset, evs, lost):
+def summary(preset: str, evs: list[Event], lost: int) -> str:
+    """Write one preset's trace summary as Markdown.
+
+    Args:
+        preset: The preset's name.
+        evs: The preset's kept events, with ``stage`` and ``container``.
+        lost: Events bpftrace lost during the whole capture (0 if none).
+
+    Returns:
+        A counts table per stage, then per stage the programs, TCP connections and their
+        results and bytes, DNS sends and refused calls.
+    """
     md = [
         f"# eBPF trace: preset `{preset}`",
         "",
@@ -230,9 +333,10 @@ def summary(preset, evs, lost):
         "Refused network calls in the sandbox |",
         "|---|---|---|---|---|---|---|",
     ]
-    by_stage = defaultdict(list)
+    by_stage: defaultdict[str | None, list[Event]] = defaultdict(list)
     for e in evs:
         by_stage[e["stage"]].append(e)
+    
     for st, es in by_stage.items():
         execs = [e for e in es if e["event"] == "exec" and e["container"] == "workload"]
         w_conn = [
@@ -252,12 +356,13 @@ def summary(preset, evs, lost):
             if e["container"] == "host-resolver"
             and not e.get("daddr", "").startswith("127.")
         ]
-        denied = [e for e in es if e["event"] in DENIED]
+        refused = [e for e in es if e["event"] in DENIED]
         md.append(
             f"| {st} | {len(execs)} | {len(w_conn)} | {len(s_conn)} | {len(dns_sbx)} | {len(upstream)} | "
-            f"{len(denied)} |"
+            f"{len(refused)} |"
         )
     md.append("")
+    
     for st, es in by_stage.items():
         progs = Counter(
             Path(e.get("file", "?")).name

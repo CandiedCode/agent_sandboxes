@@ -15,11 +15,28 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from typing import Any
 
 PAGE = 5000
 
 
-def query(url, logql, start_ns, end_ns):
+def query(url: str, logql: str, start_ns: int, end_ns: int) -> list[dict[str, Any]]:
+    """Run one Loki range query, oldest entries first.
+
+    Args:
+        url: Loki's base URL, without a trailing slash.
+        logql: LogQL stream selector, e.g. ``{service_name=~"openshell.*"}``.
+        start_ns: Start of the range, Unix time in nanoseconds (inclusive).
+        end_ns: End of the range, Unix time in nanoseconds.
+
+    Returns:
+        Loki's result streams: each has ``stream`` (its labels) and ``values``
+        (``[timestamp_ns, line]`` pairs, as strings). At most ``PAGE`` entries in all.
+
+    Raises:
+        OSError: Loki can't be reached or answers with an HTTP error
+            (``urllib.error.URLError``).
+    """
     params = urllib.parse.urlencode(
         {
             "query": logql,
@@ -32,10 +49,18 @@ def query(url, logql, start_ns, end_ns):
     with urllib.request.urlopen(
         f"{url}/loki/api/v1/query_range?{params}", timeout=30
     ) as r:
-        return json.load(r)["data"]["result"]
+        result: list[dict[str, Any]] = json.load(r)["data"]["result"]
+        return result
 
 
-def main():
+def main() -> int:
+    """Fetch every OCSF event since the command line's start time and write them out.
+
+    Exits with the usage text if the arguments are wrong.
+
+    Returns:
+        0 when the events were written.
+    """
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     start_ns = int(sys.argv[1]) * 1_000_000_000
@@ -44,15 +69,19 @@ def main():
     url = os.environ.get("LOKI_URL", "http://127.0.0.1:3100").rstrip("/")
     logql = os.environ.get("LOKI_QUERY", '{service_name=~"openshell.*"}')
 
-    seen, events, other = set(), [], 0
+    seen: set[str] = set()
+    events: list[tuple[int, dict[str, Any]]] = []
+    other = 0
     while start_ns <= end_ns:
-        rows = []
+        rows: list[tuple[int, str, str]] = []
+        
         for stream in query(url, logql, start_ns, end_ns):
             svc = stream["stream"].get("service_name", "")
             rows += [(int(ts), svc, line) for ts, line in stream["values"]]
         if not rows:
             break
         rows.sort()
+        
         for ts, svc, line in rows:
             try:
                 ev = json.loads(line)
@@ -65,6 +94,7 @@ def main():
             seen.add(uid)
             ev["_service"] = svc
             events.append((ts, ev))
+        
         if len(rows) < PAGE:
             break
         # Next page starts at the last timestamp (same-ns entries are deduplicated above).

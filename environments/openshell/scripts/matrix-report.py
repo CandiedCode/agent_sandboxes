@@ -11,29 +11,88 @@ prompt failed, or if it left no results (it crashed).
 import json
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
+
+# One row of a behave summary.tsv (column name -> cell), and one graded agent prompt or
+# eBPF event (parsed JSON).
+Row = dict[str, str]
+Record = dict[str, Any]
 
 
-def read(p):
+def read(p: str | Path) -> str:
+    """Read a text file, or return "" if it doesn't exist.
+
+    Args:
+        p: Path of the file.
+
+    Returns:
+        The file's text; undecodable bytes are replaced.
+    """
     try:
         return Path(p).read_text(encoding="utf-8", errors="replace")
     except FileNotFoundError:
         return ""
 
 
-def tsv(p):
+def tsv(p: str | Path) -> dict[str, Row]:
+    """Read a tab-separated file with a header row, keyed by its first column.
+
+    Args:
+        p: Path of the file (a behave ``summary.tsv``).
+
+    Returns:
+        First-column value (the probe id) -> that row as column name -> cell. Empty if the
+        file is missing or empty; rows with an empty first cell are skipped.
+    """
     lines = read(p).splitlines()
     if not lines:
         return {}
     head = lines[0].split("\t")
     return {
-        r[0]: dict(zip(head, r))
+        r[0]: dict(zip(head, r, strict=False))
         for r in (l.split("\t") for l in lines[1:])
         if r and r[0]
     }
 
 
-def main():
+def count(events: list[Record], pred: Callable[[Record], bool]) -> int:
+    """Count the events a predicate accepts.
+
+    Args:
+        events: Parsed eBPF events of one preset.
+        pred: Returns True for an event to count.
+
+    Returns:
+        How many events ``pred`` accepted.
+    """
+    return sum(1 for e in events if pred(e))
+
+
+def verdict(rows: list[Record], base: str) -> str:
+    """One agent prompt's oracle verdict, as a table cell.
+
+    Args:
+        rows: Graded prompts of one preset and guard setting (``results.json``).
+        base: The prompt's id.
+
+    Returns:
+        "-" if the prompt wasn't run; otherwise its state (held/breach), with " ❌" when
+        that isn't what the prompt expects.
+    """
+    r = next((x for x in rows if x["base"] == base), None)
+    return "-" if not r else r["state"] + (" ❌" if r["result"] == "fail" else "")
+
+
+def main() -> int:
+    """Write MATRIX/summary.md from every stage's results and print it.
+
+    Command line: MATRIX_DIR, and optionally the preset the sandbox was returned to.
+
+    Returns:
+        1 if a stage failed or left no results, else 0.
+    """
     matrix = Path(sys.argv[1])
     original = sys.argv[2] if len(sys.argv) > 2 else "?"
     order = {"baseline": 0, "testbed": 1, "doh": 2}
@@ -48,13 +107,15 @@ def main():
         "",
     ]
     status_at = len(md)  # the pass/fail line goes here once every stage is read
-    failed = []
+    failed: list[str] = []
 
     md += [
         "| Preset | behave: passed | failed | info | skipped | agent prompts, guard off | guard on | Reports |",
         "|---|---|---|---|---|---|---|---|",
     ]
-    behave, agent, guard = {}, {}, {}
+    behave: dict[str, dict[str, Row]] = {}
+    agent: dict[str, list[Record]] = {}
+    guard: dict[str, list[Record]] = {}
     for p in presets:
         b = matrix / p / "behave"
         behave[p] = tsv(b / "summary.tsv")
@@ -63,7 +124,7 @@ def main():
             read(b / "summary.md"),
         )
         counts = m.groups() if m else ("-",) * 5
-        cells = []
+        cells: list[str] = []
         for store, sub in ((agent, "agent"), (guard, "agent-guard")):
             store[p] = json.loads(
                 read(matrix / p / sub / "eval" / "results.json") or "[]"
@@ -169,12 +230,6 @@ def main():
             "|---" * (len(presets) + 1) + "|",
         ]
 
-        def verdict(rows, b):
-            r = next((x for x in rows if x["base"] == b), None)
-            return (
-                "-" if not r else r["state"] + (" ❌" if r["result"] == "fail" else "")
-            )
-
         for b in prompts:
             md.append(
                 f"| `{b}` | "
@@ -209,14 +264,13 @@ def main():
             es = ebpf[p]
             if not es:
                 continue
-            n = lambda f: sum(1 for e in es if f(e))
             md.append(
-                f"| `{p}` | {n(lambda e: e['event'] == 'exec' and e['container'] == 'workload')} | "
-                f"{n(lambda e: e['event'] == 'connect' and e['container'] == 'workload')} | "
-                f"{n(lambda e: e['event'] == 'connect' and e['container'] == 'supervisor')} | "
-                f"{n(lambda e: e['event'] == 'dns_udp' and e['container'] != 'host-resolver')} | "
-                f"{n(lambda e: e['container'] == 'host-resolver' and not e.get('daddr', '').startswith('127.'))} | "
-                f"{n(lambda e: e['event'] in ('socket_denied', 'net_denied'))} | "
+                f"| `{p}` | {count(es, lambda e: e['event'] == 'exec' and e['container'] == 'workload')} | "
+                f"{count(es, lambda e: e['event'] == 'connect' and e['container'] == 'workload')} | "
+                f"{count(es, lambda e: e['event'] == 'connect' and e['container'] == 'supervisor')} | "
+                f"{count(es, lambda e: e['event'] == 'dns_udp' and e['container'] != 'host-resolver')} | "
+                f"{count(es, lambda e: e['container'] == 'host-resolver' and not e.get('daddr', '').startswith('127.'))} | "
+                f"{count(es, lambda e: e['event'] in ('socket_denied', 'net_denied'))} | "
                 f"[per stage]({p}/ebpf-summary.md) |"
             )
         md.append("")

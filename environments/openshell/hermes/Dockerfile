@@ -1,5 +1,5 @@
-# Hermes agent image for OpenShell (no NemoClaw).
-# Build context: environments/openshell   (scripts/setup.sh runs this build)
+# Hermes agent image for OpenShell
+# Build context: environments/openshell
 #   docker build -f hermes/Dockerfile -t hermes-openshell:local .
 #
 # Why not run nousresearch/hermes-agent unmodified:

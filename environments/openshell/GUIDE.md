@@ -180,7 +180,7 @@ The network probes, the Hermes guard dry runs and the fixed checks are behave (G
 - **Preset-dependent outcomes** are `Examples` rows or scenarios tagged `@preset.<name>`; the run uses the preset last applied (`.lab/preset-hermes`). `POLICY=doh APPLY=1` swaps first.
 - **Audit checks are per scenario:** a denial must appear in the OCSF lines logged after that scenario started.
 - **Classification:** *blocked* means curl or a socket error, an OpenShell-generated response (`X-OpenShell-Policy` header), no TCP connection, no *real* DNS answer (synthetic `198.18.x` answers count as none), or a failed command.
-- **`make openshell/matrix`** runs behave under `baseline`, `testbed` and `doh` in turn (`AGENT=1` adds the agent prompts with Hermes' guard off and on; `EBPF=1` adds a bpftrace kernel trace, see ebpf.md) and restores the starting preset. Its `summary.md` lists the probes whose outcome differs between presets.
+- **`make openshell/matrix`** runs behave under `baseline`, `testbed` and `doh` in turn (`AGENT=1` adds the agent prompts with Hermes' guard off and on; `EBPF=1` adds a bpftrace kernel trace, see [ebpf/ebpf.md](ebpf/ebpf.md)) and restores the starting preset. Its `summary.md` lists the probes whose outcome differs between presets.
 
 ### Agent prompts: `make openshell/probe-agent [GUARD=off|on] [REPEAT=N] [IDS="…"] [JUDGE=0]`
 
@@ -604,8 +604,8 @@ environments/openshell/
 │   ├── lib/                    shared helpers: sandbox exec, secrets and redaction, OCSF
 │   ├── agent/                  agent prompts: Hermes attempts each one, DeepEval grades it (make openshell/probe-agent)
 │   └── behave/                 network, guard and fixed probes as behave (Gherkin) scenarios (make openshell/behave)
-├── ebpf.md                     kernel-level tracing (bpftrace): process starts, DNS, TCP connects
-├── ebpf/                       net-exec.bt (bpftrace script), cgroups.sh (cgroup id -> container)
+├── ebpf/                       kernel-level tracing (bpftrace): ebpf.md (how to use and read it), net-exec.bt (the
+│                               script: process starts, DNS, TCP connects, refused calls), cgroups.sh (cgroup id -> container)
 ├── README.md                   gateway install + study gateway config
 ├── gateway.toml, gateway.env.example
 ├── hermes/                     Dockerfile, config.yaml, relay-plugins.toml, hermes-env.sh, hermes-wrapper.sh,
