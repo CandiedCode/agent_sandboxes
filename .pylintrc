@@ -1,4 +1,6 @@
 [BASIC]
+# http.server calls a handler's do_<METHOD> (do_GET, do_POST, ...): names it requires.
+good-names-rgxs = ^do_[A-Z]+$
 no-docstring-rgx = ^((?!__init__)_|Test)  # Test Classes and init methods can remain without docstrings
 
 [CLASSES]
@@ -26,6 +28,12 @@ allow-reexport-from-package = true
 
 [MAIN]
 source-roots = .
+ignore =
+    CVS,
+    .venv,
+    node_modules,
+    .lab,
+    build
 allowed-redefined-builtins =
     input
 fail-on =

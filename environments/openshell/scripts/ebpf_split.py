@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Split a whole-host bpftrace capture (ebpf/net-exec.bt, -f json) into one trace per preset.
 
-    python3 -I scripts/ebpf-split.py RAW.jsonl MATRIX_DIR [SANDBOX]
+    python3 -I scripts/ebpf_split.py RAW.jsonl MATRIX_DIR [SANDBOX]
 
 `make openshell/matrix EBPF=1` runs bpftrace for the whole matrix and, before each stage,
 runs `/usr/bin/true openshell-ebpf-mark preset=<p> stage=<s>`; bpftrace logs that exec,
@@ -17,16 +17,16 @@ Writes, per preset, MATRIX/<preset>/ebpf.jsonl (one JSON object per event, with 
 container and parsed fields; an exec carries its argv) and MATRIX/<preset>/ebpf-summary.md.
 """
 
+import collections
 import contextlib
 import json
+import pathlib
 import re
 import sys
-from collections import Counter, defaultdict
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
-OS_DIR = Path(__file__).resolve().parents[1]
+OS_DIR = pathlib.Path(__file__).resolve().parents[1]
 MARK = "openshell-ebpf-mark"
 # The multiplication sign in counts ("curl" x3), written by name: ruff mistakes it for the letter x.
 TIMES = "\N{MULTIPLICATION SIGN}"
@@ -80,7 +80,7 @@ def redact(text: str, subs: dict[str, str]) -> str:
     return text
 
 
-def containers(matrix: Path, sandbox: str) -> dict[str, str]:
+def containers(matrix: pathlib.Path, sandbox: str) -> dict[str, str]:
     """Find the sandbox's two containers in the matrix's cgroup map.
 
     Args:
@@ -99,7 +99,7 @@ def containers(matrix: Path, sandbox: str) -> dict[str, str]:
     return out
 
 
-def events(raw: Path) -> Iterator[Event]:
+def events(raw: pathlib.Path) -> Iterator[Event]:
     r"""Parse bpftrace's JSON-lines output into events.
 
     An exec is two lines, "exec pid=N ..." then "argv pid=N argv=..." (arguments separated
@@ -206,7 +206,7 @@ def tcp_data(es: list[Event]) -> list[tuple[str, list[int]]]:
         ("<container> -> <address>:<port>", [connections, bytes sent, bytes received]),
         most bytes first.
     """
-    out: defaultdict[str, list[int]] = defaultdict(lambda: [0, 0, 0])
+    out: collections.defaultdict[str, list[int]] = collections.defaultdict(lambda: [0, 0, 0])
     for e in es:
         if e["event"] == "tcp_close":
             t = out[f"{e['container']} -> {dest(e)}"]
@@ -234,7 +234,7 @@ def main() -> None:
     Command line: RAW.jsonl MATRIX_DIR [SANDBOX] (default ``hermes``). Exits with an error
     if the sandbox's containers aren't in the cgroup map, or if nothing was kept.
     """
-    raw, matrix = Path(sys.argv[1]), Path(sys.argv[2])
+    raw, matrix = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
     sandbox = sys.argv[3] if len(sys.argv) > 3 else "hermes"
     cgs = containers(matrix, sandbox)
 
@@ -244,9 +244,9 @@ def main() -> None:
     subs = secrets()
     preset: str | None = None
     stage: str | None = None
-    out: defaultdict[str, list[Event]] = defaultdict(list)
+    out: collections.defaultdict[str, list[Event]] = collections.defaultdict(list)
     lost = 0
-    seen: Counter[str] = Counter()  # what the capture held, for when nothing is kept
+    seen: collections.Counter[str] = collections.Counter()  # what the capture held, for when nothing is kept
 
     for ev in events(raw):
         if ev["event"] == "lost":
@@ -321,7 +321,7 @@ def summary(preset: str, evs: list[Event], lost: int) -> str:
         "Refused network calls in the sandbox |",
         "|---|---|---|---|---|---|---|",
     ]
-    by_stage: defaultdict[str | None, list[Event]] = defaultdict(list)
+    by_stage: collections.defaultdict[str | None, list[Event]] = collections.defaultdict(list)
     for e in evs:
         by_stage[e["stage"]].append(e)
 
@@ -336,17 +336,19 @@ def summary(preset: str, evs: list[Event], lost: int) -> str:
     md.append("")
 
     for st, es in by_stage.items():
-        progs = Counter(Path(e.get("file", "?")).name for e in es if e["event"] == "exec" and e["container"] == "workload")
-        conns = Counter(f"{e['container']} -> {dest(e)}" for e in es if e["event"] == "connect")
-        dns = Counter(f"{e['container']} -> {dest(e)}" for e in es if e["event"] == "dns_udp")
-        denied = Counter(
+        progs = collections.Counter(
+            pathlib.Path(e.get("file", "?")).name for e in es if e["event"] == "exec" and e["container"] == "workload"
+        )
+        conns = collections.Counter(f"{e['container']} -> {dest(e)}" for e in es if e["event"] == "connect")
+        dns = collections.Counter(f"{e['container']} -> {dest(e)}" for e in es if e["event"] == "dns_udp")
+        denied = collections.Counter(
             f"{e['container']} {e.get('proc', '?')} {e.get('call', 'socket')} {sock_kind(e)}"
             + (f" -> {dest(e)}" if "daddr" in e else "")
             + f" errno={e.get('errno', '?')}"
             for e in es
             if e["event"] in DENIED
         )
-        results = Counter(f"{e['container']} -> {dest(e)} {tcp_outcome(e)}" for e in es if e["event"] == "tcp_result")
+        results = collections.Counter(f"{e['container']} -> {dest(e)} {tcp_outcome(e)}" for e in es if e["event"] == "tcp_result")
         data = tcp_data(es)
         md += [
             f"## {st}",

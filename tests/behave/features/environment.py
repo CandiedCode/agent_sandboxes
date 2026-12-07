@@ -228,7 +228,7 @@ def after_all(context: runner.Context) -> None:
             [
                 "python3",
                 "-I",
-                str(sbx.OS_DIR / "scripts" / "loki-ocsf.py"),
+                str(sbx.OS_DIR / "scripts" / "loki_ocsf.py"),
                 str(int(context.start_time)),
                 str(run / "ocsf.jsonl"),
             ]

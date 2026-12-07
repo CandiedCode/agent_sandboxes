@@ -100,7 +100,7 @@ known-first-party = ["tests"]
 split-on-trailing-comma = false
 
 [lint.mccabe]
-# The scripts' main() functions (matrix-report.py: 17).
+# The scripts' main() functions (matrix_report.py: 17).
 max-complexity = 17
 
 [lint.pep8-naming]
@@ -146,7 +146,7 @@ convention = "google"
 
 [lint.pylint]
 max-args = 16
-max-branches = 18  # matrix-report.py's main()
-max-locals = 24  # matrix-report.py's main()
+max-branches = 18  # matrix_report.py's main()
+max-locals = 24  # matrix_report.py's main()
 max-positional-args = 16
-max-statements = 71  # matrix-report.py's main()
+max-statements = 71  # matrix_report.py's main()

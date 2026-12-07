@@ -1,5 +1,4 @@
 name: Lint Makefile
-
 on:
   pull_request:
     paths:

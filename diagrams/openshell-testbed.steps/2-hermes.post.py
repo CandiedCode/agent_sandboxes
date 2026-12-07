@@ -4,9 +4,9 @@ The route coordinates below match the current layout: if 2-hermes.d2 moves a sha
 this script fails (assert) instead of drawing a line in the wrong place; update them then.
 """
 
+import pathlib
 import re
 import sys
-from pathlib import Path
 
 
 def merge(svg: str, first_pieces: list[str], last_piece: str, route: str) -> str:
@@ -29,13 +29,19 @@ def merge(svg: str, first_pieces: list[str], last_piece: str, route: str) -> str
     return svg
 
 
-path = Path(sys.argv[1])
-svg = path.read_text(encoding="utf-8")
-# Tool backends -> supervisor: one straight line through the waypoint.
-svg = merge(
-    svg,
-    ["M 802 595 L 836.5 595"],
-    "M 842.481701 597.013594 L 876.740257 643.570093",
-    "M 802 595 L 874.5 595",
-)
-path.write_text(svg, encoding="utf-8")
+def main() -> None:
+    """Merge the routes below in the SVG named on the command line, in place."""
+    path = pathlib.Path(sys.argv[1])
+    svg = path.read_text(encoding="utf-8")
+    # Tool backends -> supervisor: one straight line through the waypoint.
+    svg = merge(
+        svg,
+        ["M 802 595 L 836.5 595"],
+        "M 842.481701 597.013594 L 876.740257 643.570093",
+        "M 802 595 L 874.5 595",
+    )
+    path.write_text(svg, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

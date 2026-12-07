@@ -25,7 +25,7 @@ make openshell/matrix AGENT=1 EBPF=1     # from a terminal: asks for your sudo p
 
 - **One trace for the whole run.** `make openshell/ebpf-start` asks for sudo, saves the cgroup map (`ebpf-cgroups.txt`) and starts bpftrace in the background, writing the raw trace to `.lab/ebpf-raw.jsonl`. bpftrace runs as long as a `cat` on the named pipe `.lab/ebpf.stop` is blocked, so `make openshell/ebpf-stop` stops it by opening the pipe, with no second sudo (a long run outlasts sudo's cached login).
 - **Stage marks.** Before each stage the matrix runs `/usr/bin/true openshell-ebpf-mark preset=<p> stage=<s>`, with stages `policy`, `behave`, `agent` and `agent-guard`. bpftrace logs that like any program start, which marks where each stage begins.
-- **Split.** `ebpf-stop` runs `scripts/ebpf-split.py`, which:
+- **Split.** `ebpf-stop` runs `scripts/ebpf_split.py`, which:
   - keeps the sandbox's workload and supervisor containers, plus systemd-resolved's DNS sends, and drops the rest of the host
   - joins each `exec`'s arguments into one command line
   - replaces the real canary and vLLM key with `<real-canary>` / `<real-vllm-key>`

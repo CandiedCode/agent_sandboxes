@@ -37,7 +37,7 @@ EBPF               ?= 0
 EBPF_DIR           ?=
 EBPF_RAW           := $(CURDIR)/$(OPENSHELL_DIR)/.lab/ebpf-raw.jsonl
 EBPF_FIFO          := $(CURDIR)/$(OPENSHELL_DIR)/.lab/ebpf.stop
-# Logged by bpftrace as an ordinary program start: tells ebpf-split.py where a stage begins.
+# Logged by bpftrace as an ordinary program start: tells ebpf_split.py where a stage begins.
 EBPF_MARK          := /usr/bin/true openshell-ebpf-mark
 
 
@@ -121,7 +121,7 @@ openshell/lint: ## Lint the OpenShell policies (offline) and the Hermes/OpenShel
 	for f in $(OPENSHELL_POLICIES); do openshell policy lint "$$f"; done
 	for f in $(OPENSHELL_DIR)/scripts/*.sh $(OPENSHELL_DIR)/hermes/*.sh; do bash -n "$$f"; done
 	python3 -I -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' \
-		$(OPENSHELL_DIR)/scripts/loki-ocsf.py $(OPENSHELL_DIR)/scripts/matrix-report.py $(OPENSHELL_DIR)/scripts/ebpf-split.py $(OPENSHELL_DIR)/lab/*.py \
+		$(OPENSHELL_DIR)/scripts/loki_ocsf.py $(OPENSHELL_DIR)/scripts/matrix_report.py $(OPENSHELL_DIR)/scripts/ebpf_split.py $(OPENSHELL_DIR)/lab/*.py \
 		$(BEHAVE_DIR)/features/*.py $(BEHAVE_DIR)/features/steps/*.py $(TESTS_DIR)/lib/*.py $(TESTS_DIR)/agent/*.py
 	if [[ -x $(TESTS_VENV)/bin/behave ]]; then cd $(BEHAVE_DIR) && PYTHONPATH=$(CURDIR) $(TESTS_VENV)/bin/behave --dry-run --format null; fi
 	if [[ -x $(TESTS_VENV)/bin/ruff ]]; then $(TESTS_VENV)/bin/ruff check $(TESTS_DIR); fi
@@ -173,7 +173,7 @@ openshell/behave: ## Network, guard and fixed probes as readable behave scenario
 		-f plain -o "$$run/behave.log" -f pretty $(if $(TAGS),--tags='$(TAGS)')
 
 # Every suite under every policy preset, one preset after another. A "-" before a step
-# lets the next step run even if it fails; matrix-report.py then reads every result and
+# lets the next step run even if it fails; matrix_report.py then reads every result and
 # fails the target if anything failed. The sandbox goes back to the preset it had when
 # make started. Ctrl-C skips that: run `make openshell/policy POLICY=<preset>` yourself
 # (and, with EBPF=1, `make openshell/ebpf-stop EBPF_DIR=results/openshell/<ts>-matrix`).
@@ -225,12 +225,12 @@ endif
 ifeq ($(EBPF),1)
 	-$(MAKE) openshell/ebpf-stop EBPF_DIR=$(MATRIX)
 endif
-	python3 -I $(OPENSHELL_DIR)/scripts/matrix-report.py $(MATRIX) $(START_PRESET)
+	python3 -I $(OPENSHELL_DIR)/scripts/matrix_report.py $(MATRIX) $(START_PRESET)
 
 # bpftrace (ebpf/net-exec.bt) in the background, as root, for as long as `cat` blocks on a
 # named pipe: ebpf-stop opens the pipe, cat exits, and bpftrace with it, with no second
 # sudo (a long run outlasts sudo's cached login). The raw trace covers the whole host and
-# stays in .lab/; ebpf-stop keeps only the sandbox's part, per preset (ebpf-split.py).
+# stays in .lab/; ebpf-stop keeps only the sandbox's part, per preset (ebpf_split.py).
 .PHONY: openshell/ebpf-start
 openshell/ebpf-start: ## Start bpftrace in the background (asks for sudo; EBPF_DIR=folder for the cgroup map)
 	@[[ -n "$(EBPF_DIR)" ]] || { echo "set EBPF_DIR"; exit 1; }
@@ -250,7 +250,7 @@ openshell/ebpf-stop: ## Stop bpftrace and split its trace into <preset>/ebpf.jso
 	for i in $$(seq 30); do pgrep -x bpftrace >/dev/null || break; sleep 1; done
 	@! pgrep -x bpftrace >/dev/null || echo "bpftrace is still running: its trace may be cut short"
 	rm -f $(EBPF_FIFO)
-	python3 -I $(OPENSHELL_DIR)/scripts/ebpf-split.py $(EBPF_RAW) $(EBPF_DIR) $(SANDBOX)
+	python3 -I $(OPENSHELL_DIR)/scripts/ebpf_split.py $(EBPF_RAW) $(EBPF_DIR) $(SANDBOX)
 	rm -f $(EBPF_RAW)
 
 # A one-minute check that the capture works: stage marks around a DNS lookup in the
@@ -315,6 +315,12 @@ openshell/teardown: ## Delete the sandbox and stop the lab servers (PROVIDERS=1 
 .PHONY: lint/make
 lint/make: ## Lint the Makefile with checkmake (config: checkmake.ini)
 	checkmake Makefile
+
+.PHONY: lint/python
+lint/python: ## Lint and format-check all Python with ruff, then pylint (make openshell/dev-install first)
+	ruff check
+	ruff format --check
+	pylint .
 
 .PHONY: install
 install: d2/install openshell/install

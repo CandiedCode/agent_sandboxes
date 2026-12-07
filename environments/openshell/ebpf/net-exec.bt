@@ -9,7 +9,7 @@
 // process's memory, from arg_start to arg_end only (what lies after it is the environment,
 // which can hold secrets), at most 160 bytes (run with BPFTRACE_MAX_STRLEN=160). It is a
 // second line, "argv pid=N argv=...", arguments separated by \x00: both in one printf go
-// over the 512-byte BPF stack. ebpf-split.py pairs the two lines by pid.
+// over the 512-byte BPF stack. ebpf_split.py pairs the two lines by pid.
 tracepoint:sched:sched_process_exec
 {
   printf("exec pid=%d ppid=%d uid=%d cgroup=%llu comm=%s file=%s", pid,

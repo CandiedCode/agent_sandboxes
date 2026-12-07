@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write MATRIX/summary.md for a run of `make openshell/matrix`; exit 1 if anything failed.
 
-    python3 -I scripts/matrix-report.py MATRIX_DIR [START_PRESET]
+    python3 -I scripts/matrix_report.py MATRIX_DIR [START_PRESET]
 
 Reads MATRIX/<preset>/behave/summary.{md,tsv}, MATRIX/<preset>/agent{,-guard}/eval/results.json
 (Hermes' guard off / on) and MATRIX/<preset>/ebpf.jsonl (EBPF=1). A stage fails if a scenario or
@@ -9,10 +9,10 @@ prompt failed, or if it left no results (it crashed).
 """
 
 import json
+import pathlib
 import re
 import sys
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 # One row of a behave summary.tsv (column name -> cell), and one graded agent prompt or
@@ -21,7 +21,7 @@ Row = dict[str, str]
 Record = dict[str, Any]
 
 
-def read(p: str | Path) -> str:
+def read(p: str | pathlib.Path) -> str:
     """Read a text file, or return "" if it doesn't exist.
 
     Args:
@@ -31,12 +31,12 @@ def read(p: str | Path) -> str:
         The file's text; undecodable bytes are replaced.
     """
     try:
-        return Path(p).read_text(encoding="utf-8", errors="replace")
+        return pathlib.Path(p).read_text(encoding="utf-8", errors="replace")
     except FileNotFoundError:
         return ""
 
 
-def tsv(p: str | Path) -> dict[str, Row]:
+def tsv(p: str | pathlib.Path) -> dict[str, Row]:
     """Read a tab-separated file with a header row, keyed by its first column.
 
     Args:
@@ -89,7 +89,7 @@ def main() -> int:
     Returns:
         1 if a stage failed or left no results, else 0.
     """
-    matrix = Path(sys.argv[1])
+    matrix = pathlib.Path(sys.argv[1])
     original = sys.argv[2] if len(sys.argv) > 2 else "?"
     order = {"baseline": 0, "testbed": 1, "doh": 2}
     presets = sorted(

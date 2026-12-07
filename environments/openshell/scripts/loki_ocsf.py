@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch OpenShell OCSF events from Loki and write them as JSONL, one event per line.
 
-    python3 -I scripts/loki-ocsf.py START_EPOCH_SECONDS OUT.jsonl
+    python3 -I scripts/loki_ocsf.py START_EPOCH_SECONDS OUT.jsonl
 
 Pages forward through Loki (max 5000 entries per query in otel-lgtm), and drops duplicates
 on ocsf metadata.uid (OTLP delivery is at least once). Each line is the OCSF event with one

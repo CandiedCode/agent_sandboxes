@@ -134,7 +134,7 @@ canary_token() {
 loki_ocsf() {
   [[ "${LOKI:-1}" == 1 ]] || return 0
   sleep "${LOKI_DELAY:-5}"   # export is batched; give the last events time to arrive
-  python3 -I "$OS_DIR/scripts/loki-ocsf.py" "$1" "$2" \
+  python3 -I "$OS_DIR/scripts/loki_ocsf.py" "$1" "$2" \
     || { warn "Loki query failed (is otel-lgtm up? make openshell/gateway-config)"; rm -f "$2"; }
 }
 

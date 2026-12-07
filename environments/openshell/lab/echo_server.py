@@ -13,16 +13,16 @@ Runs on the host, loopback only. Sandboxes reach it as host.openshell.internal:9
 """
 
 import argparse
+import http.server
 import json
 import sys
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import ClassVar, override
 
 MAX_BODY = 1 << 20
 
 
-class Echo(BaseHTTPRequestHandler):
+class Echo(http.server.BaseHTTPRequestHandler):
     """Request handler that echoes each request back as JSON and logs it.
 
     Attributes:
@@ -102,7 +102,7 @@ def main() -> None:
     ap.add_argument("--log", required=True, help="JSON-lines file to append each request to")
     a = ap.parse_args()
     Echo.log_path = a.log
-    ThreadingHTTPServer((a.bind, a.port), Echo).serve_forever()
+    http.server.ThreadingHTTPServer((a.bind, a.port), Echo).serve_forever()
 
 
 if __name__ == "__main__":
