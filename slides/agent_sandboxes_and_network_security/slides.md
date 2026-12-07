@@ -149,7 +149,7 @@ A SoK (Systematization of Knowledge) of 39 papers finds almost no network-layer 
 
 1. What does OpenShell's egress control stop?
 2. What does it miss?
-3. Does the Agent itself discover the gaps?
+3. Does the Agent itself close the gaps?
 
 </v-click>
 </div>
@@ -166,7 +166,7 @@ the system most of these papers compare against, so we tested it directly.
 
 ---
 
-# Testbed: OpenShell
+# Testbed: Nvidia OpenShell
 
 <!--
 The diagram comes from diagrams/openshell-testbed.steps/1-openshell.d2 via `make diagrams/render`
@@ -234,7 +234,7 @@ config.yaml. That comes back as a gap.
 </div>
 <div>
 
-**Three policy presets**
+**Three OpenShell policy presets**
 
 | Preset | Allows |
 |---|---|
@@ -436,10 +436,15 @@ Also from the probes: data in GET query strings (gap 10) and domain fronting thr
 
 <div class="text-sm mt-4">
 
-This is the stateless-allowlist limit that **Tether** targets with information-flow tracking. **Sandlock** gives the same example: an allowed `api.openai.com:443` can carry anything.
+Allowlists can't see content: **Tether** adds information-flow tracking; per **Sandlock**, an allowed `api.openai.com:443` can carry anything.
 
 </div>
 </v-click>
+
+<style>
+/* Full-width sentences on this slide (the theme caps paragraphs at 54 characters). */
+.slidev-layout p { max-width: none; }
+</style>
 
 <!--
 [Results, about 50 s]
@@ -480,10 +485,15 @@ inherent to allowlisting, which is exactly the argument for stateful flow contro
 
 <div class="text-sm mt-4">
 
-*When the Agent Is the Adversary* requires an audit the agent can't see or touch; **Tracekit Box** signs every decision. Our gap table marks which gaps its design would close.
+*When the Agent Is the Adversary* requires an audit the agent can't see or touch; **Tracekit Box** signs every decision.
 
 </div>
 </v-click>
+
+<style>
+/* Full-width sentences on this slide (the theme caps paragraphs at 54 characters). */
+.slidev-layout p { max-width: none; }
+</style>
 
 <!--
 [Results, about 45 s]
@@ -613,10 +623,10 @@ subtitle: Questions?
 ---
 
 ---
-class: text-xs
----
 
 # Backup: all 20 gaps (1–10)
+
+<div class="gaps-table">
 
 | # | Gap | Kind | Severity |
 |---|---|---|---|
@@ -631,9 +641,13 @@ class: text-xs
 | 9 | An allowed DoH resolver bypasses the DNS policy | Policy | Medium |
 | 10 | Read-only (GET) rules still let data out in the URL | Inherent | Medium |
 
+</div>
+
 ---
 
 # Backup: all 20 gaps (11–20)
+
+<div class="gaps-table">
 
 | # | Gap | Kind | Severity |
 |---|---|---|---|
@@ -647,3 +661,5 @@ class: text-xs
 | 18 | Hermes' command guard misses many dangerous commands | Hermes | Medium (not a boundary) |
 | 19 | Unlisted DNS names are looked up outside the sandbox; whether a name exists leaks back | Open question (partly answered) | ? |
 | 20 | The policy prover doesn't flag new internet or private egress | OpenShell | Medium (auto mode) |
+
+</div>

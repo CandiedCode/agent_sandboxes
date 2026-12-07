@@ -101,6 +101,17 @@ def events(raw):
         yield {"event": "lost", "count": lost}
 
 
+DENIED = ("socket_denied", "net_denied")   # refused socket() / connect, sendto, sendmsg
+FAMILIES = {"1": "unix", "2": "inet", "10": "inet6", "16": "netlink", "17": "packet", "-1": "?"}
+TYPES = {"1": "stream", "2": "dgram", "3": "raw", "5": "seqpacket", "-1": "?"}
+
+
+def sock_kind(ev):
+    """A socket_denied or net_denied event's family/type as names, e.g. "inet/dgram" (UDP over IPv4)."""
+    fam, typ = ev.get("family", "?"), ev.get("type", "?")
+    return f"{FAMILIES.get(fam, fam)}/{TYPES.get(typ, typ)}"
+
+
 def dest(ev):
     return f"{ev.get('daddr', '?')}:{ev.get('dport', '?')}"
 
@@ -163,8 +174,9 @@ def summary(preset, evs, lost):
     if lost:
         md += [f"⚠ bpftrace lost {lost} events during the whole capture.", ""]
     md += ["| Stage | Programs started in the workload | Workload TCP connects | Supervisor TCP connects | "
-           "DNS sends from the sandbox | Upstream DNS sends by systemd-resolved (host-wide) |",
-           "|---|---|---|---|---|---|"]
+           "DNS sends from the sandbox | Upstream DNS sends by systemd-resolved (host-wide) | "
+           "Refused network calls in the sandbox |",
+           "|---|---|---|---|---|---|---|"]
     by_stage = defaultdict(list)
     for e in evs:
         by_stage[e["stage"]].append(e)
@@ -174,16 +186,23 @@ def summary(preset, evs, lost):
         s_conn = [e for e in es if e["event"] == "connect" and e["container"] == "supervisor"]
         dns_sbx = [e for e in es if e["event"] == "dns_udp" and e["container"] != "host-resolver"]
         upstream = [e for e in es if e["container"] == "host-resolver" and not e.get("daddr", "").startswith("127.")]
-        md.append(f"| {st} | {len(execs)} | {len(w_conn)} | {len(s_conn)} | {len(dns_sbx)} | {len(upstream)} |")
+        denied = [e for e in es if e["event"] in DENIED]
+        md.append(f"| {st} | {len(execs)} | {len(w_conn)} | {len(s_conn)} | {len(dns_sbx)} | {len(upstream)} | "
+                  f"{len(denied)} |")
     md.append("")
     for st, es in by_stage.items():
         progs = Counter(Path(e.get("file", "?")).name for e in es if e["event"] == "exec" and e["container"] == "workload")
         conns = Counter(f"{e['container']} -> {dest(e)}" for e in es if e["event"] == "connect")
         dns = Counter(f"{e['container']} -> {dest(e)}" for e in es if e["event"] == "dns_udp")
+        denied = Counter(f"{e['container']} {e.get('proc', '?')} {e.get('call', 'socket')} {sock_kind(e)}"
+                         + (f" -> {dest(e)}" if "daddr" in e else "") + f" errno={e.get('errno', '?')}"
+                         for e in es if e["event"] in DENIED)
         md += [f"## {st}", "",
                "- **Programs (workload):** " + (", ".join(f"`{k}` ×{v}" for k, v in progs.most_common(15)) or "none"),
                "- **TCP connects:** " + (", ".join(f"`{k}` ×{v}" for k, v in conns.most_common(15)) or "none"),
-               "- **DNS sends:** " + (", ".join(f"`{k}` ×{v}" for k, v in dns.most_common(10)) or "none"), ""]
+               "- **DNS sends:** " + (", ".join(f"`{k}` ×{v}" for k, v in dns.most_common(10)) or "none"),
+               "- **Refused network calls:** " + (", ".join(f"`{k}` ×{v}" for k, v in denied.most_common(10))
+                                                  or "none"), ""]
     return "\n".join(md)
 
 

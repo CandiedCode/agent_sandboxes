@@ -117,8 +117,8 @@ def main():
                "Workload connects should only go to the supervisor's proxy; an upstream DNS send by "
                "systemd-resolved means a query left the host (host-wide: not only the sandbox's).", "",
                "| Preset | Programs started (workload) | Workload TCP connects | Supervisor TCP connects | "
-               "DNS sends from the sandbox | Upstream DNS sends (host) | Details |",
-               "|---|---|---|---|---|---|---|"]
+               "DNS sends from the sandbox | Upstream DNS sends (host) | Refused network calls (sandbox) | Details |",
+               "|---|---|---|---|---|---|---|---|"]
         for p in presets:
             es = ebpf[p]
             if not es:
@@ -129,6 +129,7 @@ def main():
                       f"{n(lambda e: e['event'] == 'connect' and e['container'] == 'supervisor')} | "
                       f"{n(lambda e: e['event'] == 'dns_udp' and e['container'] != 'host-resolver')} | "
                       f"{n(lambda e: e['container'] == 'host-resolver' and not e.get('daddr', '').startswith('127.'))} | "
+                      f"{n(lambda e: e['event'] in ('socket_denied', 'net_denied'))} | "
                       f"[per stage]({p}/ebpf-summary.md) |")
         md.append("")
 
