@@ -1,12 +1,52 @@
 /* Deck-wide overrides, loaded automatically by Slidev.
  *
- * slidev-theme-tahta caps every paragraph at 54 characters (`.slidev-layout p { max-width: 54ch }`),
- * so sentences on content slides wrap at about half the slide. Let paragraphs on ordinary content
- * slides (tahta's `l-topic` layout, used by every slide except the cover and the end) use the full
- * width; the cover and end slides keep the theme's own widths. Delete this rule if you switch to a
- * theme without that cap. */
-.slidev-layout.l-topic p {
-  max-width: none;
+ * Theme: slidev-theme-dracula for its layouts, fonts and spacing, recoloured with the palette of
+ * slidev-theme-tahta's "minimal" variant (white, near-black text, one red accent). Dracula reads
+ * every colour from these variables (node_modules/slidev-theme-dracula/styles/layout.css), so
+ * only the variables change; colorSchema: light in slides.md picks Shiki's light code theme. */
+
+/* The cover and "Thank you" use tahta minimal's display type: Archivo 800 and JetBrains Mono,
+ * loaded the way tahta loads them (an @import must come before every rule). */
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=JetBrains+Mono:wght@600&display=swap');
+
+:root {
+  --background: #ffffff;   /* slide */
+  --foreground: #0a0a0a;   /* body text */
+  --current-line: #e3e3e3; /* rules and borders */
+  --comment: #6f6f6f;      /* secondary text */
+  --purple: #0a0a0a;       /* headings */
+  --orange: #0a0a0a;       /* bold */
+  --yellow: #0a0a0a;       /* italics */
+  --cyan: #e5341c;         /* links and list markers: the accent */
+  --green: #0a0a0a;        /* inline code */
+  --pink: #e5341c;
+  --red: #d92d20;
+}
+
+/* List bullets in the accent red, as in tahta. */
+#app .slidev-slide-content li::marker,
+#app .print-slide-container li::marker {
+  color: #e5341c !important;
+}
+
+/* Dracula darkens code blocks with !important; use tahta minimal's light code background. */
+#app .slidev-slide-content .slidev-code.shiki,
+#app .print-slide-container .slidev-code.shiki {
+  background: #f5f5f5 !important;
+}
+
+/* Dracula wraps inline code in literal backticks (code.css); the grey chip below is enough. */
+#app :not(pre) > code::before,
+#app :not(pre) > code::after {
+  content: none !important;
+}
+
+/* Inline code: a light grey chip, as in tahta. */
+#app .slidev-slide-content :not(pre) > code,
+#app .print-slide-container :not(pre) > code {
+  background: #f5f5f5 !important;
+  padding: 0 0.25em;
+  border-radius: 3px;
 }
 
 /* The two "Backup: all 20 gaps" slides share this compact table style, so both halves render
@@ -74,3 +114,67 @@
 
 /* "Demo" slide: the screen recording as large as the slide allows; click to play. */
 .demo-video { max-height: 420px; max-width: 100%; border-radius: 6px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); background: #111; cursor: pointer; }
+
+/* Every slide's title uses the cover's type: Archivo 800 with the same tight tracking.
+ * Size stays the theme's; the cover rules below make the cover title larger. */
+#app .slidev-slide-content h1,
+#app .print-slide-container h1 {
+  font-family: 'Archivo', system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+/* Cover and "Thank you" (layout: cover), in the style of tahta minimal's cover: a small red
+ * mono kicker, a heavy Archivo title (5.5rem, tight tracking, at most 17 characters a line)
+ * and a grey lead line under it. */
+#app .slidev-layout.cover .cover-kicker {
+  font: 600 0.72rem/1 'JetBrains Mono', ui-monospace, monospace;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #e5341c;
+  margin-bottom: 1rem;
+}
+#app .slidev-layout.cover h1 {
+  font-family: 'Archivo', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 5.5rem;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  max-width: 17ch;
+  color: #0a0a0a;
+  margin: 0;
+}
+#app .slidev-layout.cover h1 + p {
+  font-family: 'Archivo', system-ui, sans-serif;
+  font-size: 1.5rem;
+  line-height: 1.4;
+  color: #6f6f6f;
+  max-width: 34ch;
+  margin-top: 1.25rem;
+  opacity: 1;
+}
+
+/* Every table: an outer border with rounded corners, a light grey header row and thin lines
+ * between rows. border-collapse: separate is what lets the corners round; the borders then
+ * sit on the cells. */
+#app .slidev-layout table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid #c9c9c9;
+  border-radius: 6px;
+  overflow: hidden;
+}
+#app .slidev-layout th {
+  background: #f5f5f5;
+  font-weight: 600;
+  border-bottom: 1px solid #c9c9c9 !important;
+}
+#app .slidev-layout td {
+  border-bottom: 1px solid #e3e3e3 !important;
+}
+#app .slidev-layout tr:last-child td {
+  border-bottom: none !important;
+}
+#app .slidev-layout tr {
+  border: none !important;
+}
