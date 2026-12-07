@@ -12,9 +12,16 @@ on:
       - slides/**
       - diagrams/**
       - .github/workflows/slides.yml
+  # Deploy main by hand, e.g. after changing the Pages settings
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# One deploy at a time; a newer push waits rather than cancelling one in progress
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -22,6 +29,10 @@ jobs:
     defaults:
       run:
         working-directory: slides/agent_sandboxes_and_network_security
+    env:
+      # GitHub Pages serves the deck at https://<owner>.github.io/<repo>/. Build and test it
+      # under that path, so what's tested is what's deployed.
+      BASE_PATH: /${{ github.event.repository.name }}/
     steps:
       - uses: actions/checkout@v7
 
@@ -51,7 +62,7 @@ jobs:
           exit $missing
 
       - name: Build
-        run: npm run build
+        run: npm run build -- --base "$BASE_PATH"
 
       - name: Check build output
         run: test -s dist/index.html
@@ -71,3 +82,24 @@ jobs:
             slides/agent_sandboxes_and_network_security/playwright-report/
             slides/agent_sandboxes_and_network_security/test-results/
           retention-days: 7
+
+      - name: Upload the deck for GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: slides/agent_sandboxes_and_network_security/dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
