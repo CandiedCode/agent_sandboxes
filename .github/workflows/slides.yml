@@ -12,9 +12,14 @@ on:
       - slides/**
       - diagrams/**
       - .github/workflows/slides.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -22,24 +27,20 @@ jobs:
     defaults:
       run:
         working-directory: slides/agent_sandboxes_and_network_security
+    env:
+      BASE_PATH: /${{ github.event.repository.name }}/
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: slides/agent_sandboxes_and_network_security/package-lock.json
-
       - name: Install dependencies
         run: npm ci
-
       - name: Audit dependencies
         run: npm audit --audit-level=high
-
       - name: Check referenced diagrams exist
-        # Slides reference /diagrams/... SVGs that `make diagrams/render` copies into public/.
-        # Fail if a slide points at a file that wasn't committed.
         run: |
           missing=0
           for path in $(grep -ohE 'src="/diagrams/[^"]+"' slides.md pages/*.md | sed -E 's/^src="\/(.*)"$/\1/' | sort -u); do
@@ -49,19 +50,14 @@ jobs:
             fi
           done
           exit $missing
-
       - name: Build
-        run: npm run build
-
+        run: npm run build -- --base "$BASE_PATH"
       - name: Check build output
         run: test -s dist/index.html
-
       - name: Install Chromium for the smoke test
         run: npx playwright install --with-deps chromium
-
       - name: Smoke test (every slide renders, no errors, no missing diagrams)
         run: npm test
-
       - name: Upload the Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
@@ -71,3 +67,23 @@ jobs:
             slides/agent_sandboxes_and_network_security/playwright-report/
             slides/agent_sandboxes_and_network_security/test-results/
           retention-days: 7
+      - name: Upload the deck for GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: slides/agent_sandboxes_and_network_security/dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -19,7 +19,7 @@ function watch(page: Page): string[] {
 }
 
 async function slideCount(page: Page): Promise<number> {
-  await page.goto('/overview')
+  await page.goto('overview')   // relative, so the test also works under a base path such as /agent_sandboxes/
   const slides = page.locator('[data-slidev-no]')
   await expect(slides.first()).toBeVisible()
   return slides.count()
@@ -33,7 +33,7 @@ test('every slide renders without errors', async ({ page }) => {
   for (let no = 1; no <= total; no++) {
     await test.step(`slide ${no}`, async () => {
       const before = problems.length
-      await page.goto(`/${no}`)
+      await page.goto(`${no}`)
       const slide = page.locator(`[data-slidev-no="${no}"]`).first()
       await expect(slide, `slide ${no} not shown`).toBeVisible()
       await page.waitForLoadState('networkidle')
