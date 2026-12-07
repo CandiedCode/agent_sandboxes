@@ -10,6 +10,8 @@ DIAGRAM_DIR   := diagrams
 DIAGRAM_OUT   := $(DIAGRAM_DIR)/out
 DIAGRAM_SRC   := $(wildcard $(DIAGRAM_DIR)/*.d2)
 DIAGRAM_STEPS := $(wildcard $(DIAGRAM_DIR)/*.steps/*.d2)
+DIAGRAM_PNG   := $(wildcard $(DIAGRAM_DIR)/*.png)
+DIAGRAM_MP4   := $(wildcard $(DIAGRAM_DIR)/*.mp4)
 OPENSHELL_DIR      := environments/openshell
 OPENSHELL_POLICIES := $(wildcard $(OPENSHELL_DIR)/policies/policy-*.yaml)
 OPENSHELL_VERSION  ?= v0.1.11
@@ -42,7 +44,9 @@ EBPF_FIFO          := $(CURDIR)/$(OPENSHELL_DIR)/.lab/ebpf.stop
 EBPF_MARK          := /usr/bin/true openshell-ebpf-mark
 
 
-# Render diagrams, then copy SVGs to the deck's public/ so slides can use /diagrams/<name>.svg
+# Render diagrams, then copy SVGs to the deck's public/ so slides can use /diagrams/<name>.svg.
+# Screenshots (diagrams/*.png, e.g. the Grafana dashboard) and screen recordings
+# (diagrams/*.mp4) are copied as they are.
 .PHONY: diagrams/render
 diagrams/render: diagrams/steps
 diagrams/render: ## Render diagrams/*.d2 to SVG + PDF and copy the SVGs into the slide deck
@@ -55,6 +59,8 @@ diagrams/render: ## Render diagrams/*.d2 to SVG + PDF and copy the SVGs into the
 		$(D2) $$layout $$src $(DIAGRAM_OUT)/$$name.pdf; \
 	done
 	cp $(DIAGRAM_OUT)/*.svg "$(SLIDES_DIR)/public/diagrams/"
+	$(if $(DIAGRAM_PNG),cp $(DIAGRAM_PNG) "$(SLIDES_DIR)/public/diagrams/")
+	$(if $(DIAGRAM_MP4),cp $(DIAGRAM_MP4) "$(SLIDES_DIR)/public/diagrams/")
 
 # Animation frames: diagrams/<name>.steps/<frame>.d2 -> /diagrams/<name>/<frame>.svg in the deck
 # A frame that sets its own layout-engine (e.g. tala) keeps it: --layout would override it.
