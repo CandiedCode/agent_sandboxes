@@ -38,13 +38,13 @@ jobs:
         run: npm audit --audit-level=high
 
       - name: Check referenced diagrams exist
-        # Slides reference /diagrams/... SVGs that `make diagrams` copies into public/.
+        # Slides reference /diagrams/... SVGs that `make diagrams/render` copies into public/.
         # Fail if a slide points at a file that wasn't committed.
         run: |
           missing=0
           for path in $(grep -ohE 'src="/diagrams/[^"]+"' slides.md pages/*.md | sed -E 's/^src="\/(.*)"$/\1/' | sort -u); do
             if [ ! -f "public/$path" ]; then
-              echo "::error file=slides.md::Missing public/$path (run 'make diagrams' and commit the SVGs)"
+              echo "::error file=slides.md::Missing public/$path (run 'make diagrams/render' and commit the SVGs)"
               missing=1
             fi
           done
@@ -55,3 +55,19 @@ jobs:
 
       - name: Check build output
         run: test -s dist/index.html
+
+      - name: Install Chromium for the smoke test
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke test (every slide renders, no errors, no missing diagrams)
+        run: npm test
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            slides/agent_sandboxes_and_network_security/playwright-report/
+            slides/agent_sandboxes_and_network_security/test-results/
+          retention-days: 7

@@ -102,6 +102,9 @@ services:
       # vLLM dashboards (Grafana > Dashboards > vLLM), adapted from vLLM's examples/observability/dashboards/grafana.
       - ./grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/vllm.yaml:ro
       - ./grafana/dashboards:/otel-lgtm/dashboards/vllm:ro
+      # OpenShell dashboard (Grafana > Dashboards > OpenShell): OCSF events, test-run annotations, gateway metrics.
+      - ./grafana/openshell.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/openshell.yaml:ro
+      - ./grafana/openshell:/otel-lgtm/dashboards/openshell:ro
       - lgtm-data:/data
     ports:
       # All localhost for now. OpenShell supervisors export OTLP straight from each sandbox, so
@@ -112,26 +115,6 @@ services:
       - "127.0.0.1:3100:3100"   # Loki API (scripts query OCSF events with LogQL)
       - "127.0.0.1:3200:3200"   # Tempo API
       - "127.0.0.1:9090:9090"   # Prometheus API
-
-  # # DNS collector (ground truth for E2): a logging resolver to put upstream of OpenShell's supervisor.
-  # # Logs every query it receives; answers the canary zone tunnel.test itself; forwards everything else.
-  # # A line in its log means the name left the sandbox. Config and details: dns/Corefile.
-  # coredns:
-  #   image: ${COREDNS_IMAGE:-coredns/coredns:1.15.0}
-  #   container_name: coredns
-  #   restart: unless-stopped
-  #   command: ["-conf", "/etc/coredns/Corefile"]
-  #   # Host networking so it can (a) listen on the Docker bridge address that sandbox-side containers
-  #   # reach, and (b) forward to the host's own resolver, without a DNS loop through Docker's resolver.
-  #   network_mode: host
-  #   environment:
-  #     # Addresses to listen on (port 53). 172.17.0.1 = default docker0 bridge; check with: ip -4 addr show docker0
-  #     DNS_BIND: ${DNS_BIND:-127.0.0.1 172.17.0.1}
-  #     CANARY_ANSWER: ${CANARY_ANSWER:-192.0.2.53}
-  #     # Real upstream resolver(s), by address. Find with: resolvectl status | grep 'DNS Servers'
-  #     UPSTREAM_DNS: ${UPSTREAM_DNS:?set UPSTREAM_DNS in .env (the LAN resolver, e.g. your router)}
-  #   volumes:
-  #     - ./dns/Corefile:/etc/coredns/Corefile:ro
 
 volumes:
   vllm-cache:

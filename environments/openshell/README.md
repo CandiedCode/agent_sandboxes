@@ -4,7 +4,9 @@ OpenShell is NVIDIA's open-source runtime for running AI agents in sandboxes. A 
 
 Project: <https://github.com/ai-openshell/openshell> (previously `NVIDIA/OpenShell`). Docs: <https://docs.nvidia.com/openshell/>.
 
-The study pins **v0.1.10**.
+The study pins **v0.1.11** (`OPENSHELL_VERSION` in the top-level Makefile).
+
+**Running Hermes in OpenShell and the network-security probes: see [GUIDE.md](GUIDE.md).**
 
 ## Files
 
@@ -12,13 +14,17 @@ The study pins **v0.1.10**.
 |---|---|---|
 | `gateway.toml` | `~/.config/openshell/gateway.toml` | Docker driver, OTLP export (traces, OCSF events, agent traces) to `otel-lgtm`, metrics on `127.0.0.1:9464` |
 | `gateway.env.example` | `~/.config/openshell/gateway.env` | Turns off anonymous telemetry |
+| `hermes/` | image `hermes-openshell:local` | Hermes agent image for OpenShell (non-root, env wrapper, probe tools) |
+| `policies/policy-*.yaml` | `openshell sandbox create/policy set --policy` | Policy presets: baseline, testbed, doh |
+| `profile.*.yaml` | gateway (`openshell profile import`) | Provider profiles: local vLLM key, lab canary token |
+| `lab/`, `scripts/`, `tests/` | run from the repo | Lab servers, setup/teardown scripts, test suites (`make openshell/*`) |
 
 ## Install (Debian/Ubuntu package, systemd user service)
 
 ```bash
 curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh -o /tmp/openshell-install.sh
-OPENSHELL_VERSION=v0.1.10 sh /tmp/openshell-install.sh
-openshell --version && openshell-gateway --version   # both 0.1.10
+OPENSHELL_VERSION=v0.1.11 sh /tmp/openshell-install.sh
+openshell --version && openshell-gateway --version   # both 0.1.11
 openshell status
 ```
 
@@ -27,14 +33,12 @@ openshell status
 ## Apply the study configuration
 
 ```bash
-mkdir -p ~/.config/openshell
-ln -sf "$PWD/environments/openshell/gateway.toml" ~/.config/openshell/gateway.toml
-cp environments/openshell/gateway.env.example ~/.config/openshell/gateway.env
-openshell-gateway config preflight            # validates without changing anything
-systemctl --user restart openshell-gateway
+make openshell/gateway-config     # or scripts/gateway-config.sh; setup.sh runs it too
 journalctl --user -u openshell-gateway -n 30 --no-pager
 openshell status
 ```
+
+The script copies `gateway.toml` (preflight rejects a symlink) and installs `gateway.env` if missing. It runs `openshell-gateway config preflight` on the new file, restoring the old one if that fails, and restarts the gateway only when the file changed. A restart also restarts running sandbox containers. `CHECK=1` only reports whether the installed copy is current; `scripts/preflight.sh` (run by setup) does that check too.
 
 Start the compose stack (`environments/docker-compose.yml`) first, so the OTLP collector is up. The gateway doesn't fail if it isn't, but exports are lost until it is.
 

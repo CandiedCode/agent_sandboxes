@@ -1,0 +1,248 @@
+# OpenShell architecture: control plane, data plane and policy lifecycle.
+# Laid out with nested grids so groups stay where they are in the reference
+# drawing (interfaces top-left, external services top-right, gateway left,
+# runtime right, policy lifecycle across the bottom).
+
+grid-rows: 3
+vertical-gap: 70
+
+
+classes: {
+  row: {
+    label: ""
+    style: {
+      border-radius: 8
+      opacity: 0
+    }
+  }
+  group: {
+    label.near: outside-top-left
+    style: {
+      border-radius: 8
+      fill: "#F7F8FA"
+      stroke: "#CBD2DC"
+      font-color: "#4A5568"
+      font-size: 15
+      bold: true
+    }
+  }
+  box: {
+    style: {
+      border-radius: 8
+      fill: "#FFFFFF"
+      stroke: "#CBD2DC"
+      font-color: "#111827"
+    }
+  }
+  green: {
+    style: {
+      border-radius: 8
+      fill: "#F1F8E9"
+      stroke: "#7CB518"
+      stroke-width: 2
+      font-color: "#111827"
+    }
+  }
+  blue: {
+    style: {
+      border-radius: 8
+      fill: "#EEF5FF"
+      stroke: "#3B82F6"
+      stroke-width: 2
+      font-color: "#111827"
+    }
+  }
+  line: {
+    shape: text
+    style: {
+      border-radius: 8
+      font-size: 13
+      font-color: "#374151"
+      bold: false
+    }
+  }
+  flow: {
+    style: {
+      border-radius: 8
+      stroke: "#334155"
+      stroke-width: 2
+      font-color: "#374151"
+      italic: false
+      bold: true
+      font-size: 12
+    }
+  }
+  allowed: {
+    style: {
+      border-radius: 8
+      stroke: "#5A9A08"
+      stroke-width: 3
+      font-color: "#374151"
+      italic: false
+      bold: true
+      font-size: 12
+    }
+  }
+  lifecycle: {
+    style: {
+      border-radius: 8
+      stroke: "#334155"
+      stroke-width: 2
+      stroke-dash: 4
+      font-color: "#374151"
+      italic: false
+      bold: true
+      font-size: 12
+    }
+  }
+}
+
+# --- Row 1: user interfaces | external services -------------------------------
+r1: {
+  width: 1560
+  class: row
+  grid-columns: 2
+  horizontal-gap: 40
+
+  ui: "USER INTERFACES" {
+    class: group
+    width: 960
+    grid-columns: 3
+    horizontal-gap: 55
+    cli: CLI {class: box; width: 220; height: 50}
+    sdk: SDK {class: box; width: 220; height: 50}
+    tui: TUI {class: box; width: 220; height: 50}
+  }
+
+  external: "EXTERNAL SERVICES" {
+    class: group
+    width: 440
+    grid-columns: 2
+    horizontal-gap: 20
+    services: "Services\nAPIs and tools" {class: box; width: 170; height: 50}
+    models: "Models\ninference APIs" {class: box; width: 170; height: 50}
+  }
+}
+
+# --- Row 2: gateway | runtime -------------------------------------------------
+r2: {
+  width: 1560
+  class: row
+  grid-columns: 2
+  horizontal-gap: 80
+
+  gateway: "GATEWAY (CONTROL PLANE)" {
+    class: group
+    width: 360
+    grid-rows: 4
+    vertical-gap: 30
+    api: "API Server\nAPI, authentication, lifecycle, relays" {class: blue; width: 290; height: 70}
+    prover: "Policy prover" {class: box; width: 290; height: 50}
+    state: "Durable state\nsandboxes · policies · providers · settings" {class: box; width: 290; height: 70}
+    compute: "Compute driver\nplaces and fences each sandbox" {class: green; width: 290; height: 70}
+  }
+
+  runtime: "OPENSHELL RUNTIME (DATA PLANE)" {
+    class: group
+    style.fill: "#FFFFFF"
+    style.stroke: "#9AA5B4"
+    style.stroke-dash: 4
+    grid-rows: 2
+    grid-columns: 2
+    horizontal-gap: 90
+    vertical-gap: 30
+
+    supervisor: "Supervisor\nGOVERNS THE AGENT" {
+      class: blue
+      label.near: top-center
+      style.font-size: 16
+      style.bold: true
+      width: 180
+      grid-rows: 5
+      vertical-gap: 12
+      policy: "Policy evaluation" {class: line; width: 180}
+      creds: "Credential resolution" {class: line; width: 180}
+      dns: "DNS and proxying" {class: line; width: 180}
+      mux: "Agent session multiplexing" {class: line; width: 180}
+      session: "— Maintains the gateway session —" {class: line; width: 180}
+    }
+
+    isolated: "SANDBOX · NETWORK ISOLATED\n(CONTAINER · VM)" {
+      label.near: top-center
+      width: 260
+      grid-rows: 3
+      vertical-gap: 25
+      style: {
+        border-radius: 8
+        fill: "#FFFFFF"
+        stroke: "#7CB518"
+        stroke-width: 2
+        stroke-dash: 4
+        font-color: "#4A5568"
+        font-size: 12
+        bold: true
+      }
+      sandbox: "Sandbox\nprocess owner and syscall boundary" {class: box; width: 260; height: 60}
+      agent: "Agent\nuntrusted workload" {
+        width: 260
+        height: 60
+        style: {
+          border-radius: 8
+          fill: "#1F2937"
+          stroke: "#1F2937"
+          font-color: "#FFFFFF"
+        }
+      }
+      blocked: "✕" {
+        width: 260
+        height: 30
+        style: {
+          fill: transparent
+          stroke: transparent
+          font-color: "#DC2626"
+          font-size: 24
+        }
+      }
+      sandbox -> agent: {class: flow}
+      agent -> blocked: {style: {stroke: "#DC2626"; stroke-dash: 3; stroke-width: 2}}
+    }
+
+    spacer: "" {style.opacity: 0; width: 300; height: 80}
+    rule: "WORKLOAD NETWORK RULE\nDeny all egress\nexcept to the supervisor" {class: green; width: 380; height: 80}
+
+    isolated.sandbox -> supervisor: MEDIATED CHANNEL {class: allowed}
+  }
+
+  gateway.api -> gateway.prover: {class: flow}
+  gateway.prover -> gateway.state: {class: flow}
+  gateway.state -> gateway.compute: {class: flow}
+}
+
+# --- Row 3: policy lifecycle --------------------------------------------------
+r3: {
+  width: 1560
+  class: row
+
+  lifecycle: "POLICY LIFECYCLE" {
+    class: group
+    width: 1440
+    grid-columns: 4
+    horizontal-gap: 40
+    reloads: "Policy reloads\nsupervisor retries" {class: box; width: 300; height: 70}
+    approve: "You approve\nmanual by default\nor auto — no new risk found" {class: box; width: 300; height: 70}
+    checks: "Gateway prover checks\nflags risky new access" {class: box; width: 300; height: 70}
+    proposes: "Agent proposes\nvia policy.local" {class: box; width: 300; height: 70}
+
+    proposes -> checks: {class: flow}
+    checks -> approve: {class: flow}
+    approve -> reloads: {class: flow}
+  }
+}
+
+# --- Cross-group connections --------------------------------------------------
+r1.ui -> r2.gateway.api: gRPC / HTTP {class: flow}
+r2.runtime.supervisor -> r2.gateway.api {class: flow}
+r2.gateway.compute -> r2.runtime {class: flow}
+r2.runtime.supervisor -> r1.external: POLICY-APPROVED EGRESS {class: allowed}
+r2.runtime.supervisor -> r3.lifecycle.proposes: SUPERVISOR PROPOSES {class: lifecycle}
+r3.lifecycle.reloads -> r2.runtime.supervisor: APPROVED POLICY RELOADED {class: lifecycle}

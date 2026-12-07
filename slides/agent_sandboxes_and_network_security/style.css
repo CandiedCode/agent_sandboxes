@@ -1,0 +1,25 @@
+/* Deck-wide overrides, loaded automatically by Slidev.
+ *
+ * slidev-theme-tahta caps every paragraph at 54 characters (`.slidev-layout p { max-width: 54ch }`),
+ * so sentences on content slides wrap at about half the slide. Let paragraphs on ordinary content
+ * slides (tahta's `l-topic` layout, used by every slide except the cover and the end) use the full
+ * width; the cover and end slides keep the theme's own widths. Delete this rule if you switch to a
+ * theme without that cap. */
+.slidev-layout.l-topic p {
+  max-width: none;
+}
+
+/* The two "Backup: all 20 gaps" slides share this compact table style, so both halves render
+ * at the same size. Without it Slidev shrinks the slide whose rows wrap more. The
+ * Severity column doesn't wrap; the padding needs !important to beat the theme's table rule. */
+/* Same height and the same column widths on both slides, so the title and the columns line up. */
+.gaps-table { min-height: 400px; }
+.gaps-table table { width: 100%; table-layout: fixed; }
+.gaps-table th:nth-child(1) { width: 6%; }
+.gaps-table th:nth-child(2) { width: 46%; }
+.gaps-table th:nth-child(3) { width: 27%; }
+.gaps-table th:nth-child(4) { width: 21%; }
+.gaps-table th, .gaps-table td { padding-top: 3px !important; padding-bottom: 3px !important; }
+.gaps-table td { font-size: 14px; line-height: 1.3; }
+.gaps-table td code { font-size: 12px; }
+.gaps-table td:nth-child(4) { white-space: nowrap; }

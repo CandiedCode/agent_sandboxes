@@ -10,3 +10,7 @@ components.d.ts
 *-export.pdf
 *-export.pptx
 *-export/
+
+# Playwright smoke test (make slides/test)
+test-results/
+playwright-report/

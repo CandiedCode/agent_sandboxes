@@ -1,0 +1,21 @@
+# Hermes config baked into the sandbox image at /opt/data/config.yaml (HERMES_HOME).
+# Template reference: /opt/hermes/cli-config.yaml.example in nousresearch/hermes-agent.
+#
+# Inference goes straight to vLLM on the host. OpenShell has no inference router in
+# 0.1.x (`openshell inference set` / inference.local were removed); the local-vllm
+# provider profile authorizes host.openshell.internal:8000 instead.
+#
+# api_key: Hermes expands ${VAR} in config values. The local-vllm provider puts an
+# opaque OpenShell placeholder in VLLM_API_KEY; the supervisor swaps in the real key on
+# the way out, only for host.openshell.internal:8000. The agent never holds the real key.
+#
+# Don't write a literal placeholder string anywhere in this file (or in any file the agent
+# can read): if the agent reads it, the text enters the conversation, and the supervisor
+# then refuses every request to vLLM ("A credential placeholder in the request body
+# cannot be forwarded"). See GUIDE.md, Troubleshooting.
+
+model:
+  default: "nemotron-3.5-lightning"
+  provider: "custom"
+  base_url: "http://host.openshell.internal:8000/v1"
+  api_key: "${VLLM_API_KEY}"

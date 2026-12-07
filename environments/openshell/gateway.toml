@@ -1,7 +1,8 @@
-# OpenShell gateway configuration for the study (OpenShell v0.1.10, schema version 2).
-# Install on the Spark (the Debian package's systemd user service reads this path):
-#   ln -sf "$PWD/environments/openshell/gateway.toml" ~/.config/openshell/gateway.toml
-#   openshell-gateway config preflight && systemctl --user restart openshell-gateway
+# OpenShell gateway configuration for the study (written for v0.1.10, schema version 2;
+# `openshell-gateway config preflight` passes on v0.1.11).
+# Installed by scripts/gateway-config.sh (make openshell/gateway-config; setup.sh runs it) as a
+# copy at ~/.config/openshell/gateway.toml: preflight rejects a symlink (non_regular_path).
+# Changing sandbox_label orphans existing sandboxes (recreate them).
 # Reference: docs/how-it-works/gateways/configuration.mdx in ai-openshell/openshell (tag v0.1.10).
 #
 # Not set here on purpose:
@@ -41,6 +42,12 @@ enable_bind_mounts      = false      # default; host bind mounts would undo isol
 [openshell.gateway.otlp]
 endpoint     = "http://127.0.0.1:4317"
 service_name = "openshell-gateway"
+
+# Gateway metrics (the same series as the Prometheus listener above: OCSF export queued vs
+# exported, policy-apply results, gRPC latency, supervisor sessions) pushed over OTLP to the
+# collector, so otel-lgtm's Prometheus gets them without exposing :9464 beyond loopback.
+[openshell.gateway.otlp.metrics]
+enabled = true
 
 # OCSF security events (network/HTTP allow+deny, process, SSH, config) -> Loki, one OTLP log
 # record per event, body = full OCSF JSON. Gateway and every supervisor export these.
