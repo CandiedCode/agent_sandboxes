@@ -29,19 +29,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      # Creates .venv/ and activates it (PATH, VIRTUAL_ENV) for later steps.
+      - uses: astral-sh/setup-uv@v10
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+          activate-environment: true
+          enable-cache: true
+      # The same packages as make openshell/dev-install: the project plus [dev].
       - name: Install
-        run: make openshell/dev-install
+        run: uv pip install '.[dev]'
       - parallel:
           - name: Ruff check
             run: ruff check
-
           - name: Ruff format
             run: ruff format --check
-
           - name: Pylint
             run: pylint .
