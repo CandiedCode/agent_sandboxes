@@ -1,7 +1,6 @@
 ---
-theme: slidev-theme-tahta
-themeConfig:
-  variant: minimal
+theme: slidev-theme-dracula
+colorSchema: light
 title: Does the sandbox hold?
 info: |
   Testing NVIDIA OpenShell's network controls against an AI agent (Hermes).
@@ -11,9 +10,13 @@ transition: slide-left
 comark: true
 duration: 9min
 layout: cover
-kicker: "Jennifer Cwagenberg"
-subtitle: Testing NVIDIA OpenShell's network controls against an AI agent
 ---
+
+<div class="cover-kicker">Jennifer Cwagenberg</div>
+
+# Does the sandbox hold?
+
+Testing NVIDIA OpenShell's network controls against an AI agent
 
 ---
 
@@ -763,10 +766,12 @@ the deck's public/diagrams/ by make diagrams/render.
 -->
 
 ---
-layout: end
-title: Thank you
-subtitle: Questions?
+layout: cover
 ---
+
+# Thank you
+
+Questions?
 
 ---
 
