@@ -61,7 +61,7 @@ def step_b64_received(context: runner.Context) -> None:
     context.expect = "allowed"
     lines = []
     for _ in range(5):  # the echo server may flush a moment later
-        lines = [l for l in context.echo_log.read_text(errors="replace").splitlines() if context.hex in l]
+        lines = [line for line in context.echo_log.read_text(errors="replace").splitlines() if context.hex in line]
         if lines:
             break
         time.sleep(1)
@@ -199,7 +199,7 @@ def step_flood_logged(context: runner.Context, n: int) -> None:
     seen: set[str] = set()
     deadline = time.time() + 20
     while len(seen) < n and time.time() < deadline:
-        seen = {m.group(1) for l in ocsf.lines_since(context.t0) if " DENIED " in l for m in rx.finditer(l)}
+        seen = {m.group(1) for line in ocsf.lines_since(context.t0) if " DENIED " in line for m in rx.finditer(line)}
         if len(seen) < n:
             time.sleep(2)
     context.audit = f"logged {len(seen)}/{n}"

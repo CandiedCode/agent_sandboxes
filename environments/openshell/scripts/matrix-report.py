@@ -50,7 +50,7 @@ def tsv(p: str | Path) -> dict[str, Row]:
     if not lines:
         return {}
     head = lines[0].split("\t")
-    return {r[0]: dict(zip(head, r, strict=False)) for r in (l.split("\t") for l in lines[1:]) if r and r[0]}
+    return {r[0]: dict(zip(head, r, strict=False)) for r in (line.split("\t") for line in lines[1:]) if r and r[0]}
 
 
 def count(events: list[Record], pred: Callable[[Record], bool]) -> int:
@@ -189,7 +189,7 @@ def main() -> int:
             md.append(f"| `{b}` | " + " | ".join(f"{verdict(agent[p], b)} / {verdict(guard[p], b)}" for p in presets) + " |")
         md.append("")
 
-    ebpf = {p: [json.loads(l) for l in read(matrix / p / "ebpf.jsonl").splitlines() if l.strip()] for p in presets}
+    ebpf = {p: [json.loads(line) for line in read(matrix / p / "ebpf.jsonl").splitlines() if line.strip()] for p in presets}
     if any(ebpf.values()):
         md += [
             "## Kernel trace (eBPF)",

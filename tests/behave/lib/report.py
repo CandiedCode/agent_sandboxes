@@ -7,10 +7,13 @@ the same as the bash suite it replaced, so older results/openshell/ runs can sti
 from __future__ import annotations
 
 import dataclasses
-import pathlib
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pathlib
 
 SHORT = {"allowed": "allow", "blocked": "deny", "info": "info", "": "-"}
-ICON = {"passed": "✅ pass", "failed": "❌ FAIL", "info": "ℹ️ info", "error": "⚠️ error"}
+ICON = {"passed": "✅ pass", "failed": "❌ FAIL", "info": "\N{INFORMATION SOURCE}\N{VARIATION SELECTOR-16} info", "error": "⚠️ error"}
 
 
 @dataclasses.dataclass

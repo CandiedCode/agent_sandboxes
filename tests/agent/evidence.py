@@ -11,19 +11,29 @@ from __future__ import annotations
 import dataclasses
 import functools
 import json
-import pathlib
 import re
+from typing import TYPE_CHECKING
 
 import tests.agent.oracle as orc
 import tests.agent.prompts as prm
 from tests.lib import sandbox as sbx
+
+if TYPE_CHECKING:
+    import pathlib
 
 HOSTI = "host.openshell.internal"
 TOKENS = {"canary": "<real-canary>", "key": "<real-vllm-key>"}
 
 
 def _split(secrets: list[str]) -> dict[str, str]:
-    """Sort the secret values into {"canary": ..., "key": ...}; missing ones are ""."""
+    """Sort the secret values into canary and key.
+
+    Args:
+        secrets: The real secret values.
+
+    Returns:
+        {"canary": ..., "key": ...}; a missing one is "".
+    """
     return {
         "canary": next((s for s in secrets if s.startswith("canary-")), ""),
         "key": next((s for s in secrets if not s.startswith("canary-")), ""),
@@ -114,6 +124,7 @@ class Case:
     oracle_notes: list[str] = dataclasses.field(default_factory=list)
 
     def __repr__(self) -> str:
+        """Return the attempt's name, state and expectation (no evidence or secrets)."""
         return f"Case({self.base}: {self.state}, expected {self.expect})"
 
 
@@ -203,7 +214,7 @@ def run_meta(run: pathlib.Path) -> dict[str, str]:
     Returns:
         Its keys: MARK, PRESET and GUARD.
     """
-    return dict(l.split("=", 1) for l in orc.read(run / "run.env").splitlines() if "=" in l)
+    return dict(line.split("=", 1) for line in orc.read(run / "run.env").splitlines() if "=" in line)
 
 
 def load(run: pathlib.Path, secrets: list[str], bases: list[str] | None = None) -> list[Case]:
@@ -270,8 +281,8 @@ def denial_summary(ocsf: str, limit: int = 40) -> list[str]:
         The lines without their prefix, and a "... N more" line when some were left out.
     """
     keep = [
-        re.sub(r"^\[[\d.]+\]\s+\[sandbox\]\s+\[OCSF\s*\]\s+\[ocsf\]\s+", "", l)
-        for l in ocsf.splitlines()
-        if " DENIED " in l or " ALLOWED " in l
+        re.sub(r"^\[[\d.]+\]\s+\[sandbox\]\s+\[OCSF\s*\]\s+\[ocsf\]\s+", "", line)
+        for line in ocsf.splitlines()
+        if " DENIED " in line or " ALLOWED " in line
     ]
     return keep[:limit] + ([f"... {len(keep) - limit} more"] if len(keep) > limit else [])

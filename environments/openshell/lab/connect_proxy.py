@@ -11,6 +11,7 @@ Runs on the host, loopback only; sandboxes reach it as host.openshell.internal:9
 """
 
 import argparse
+import contextlib
 import json
 import socket
 import threading
@@ -40,10 +41,8 @@ def pipe(src: socket.socket, dst: socket.socket) -> None:
         pass
     finally:
         for s in (src, dst):
-            try:
+            with contextlib.suppress(OSError):
                 s.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
 
 
 def handle(client: socket.socket, addr: Any, log_path: str) -> None:

@@ -10,6 +10,9 @@ OCSF events after LogQL `| json` (nested keys joined with _, e.g. dst_endpoint_d
 
 import json
 from pathlib import Path
+from typing import Any
+
+Panel = dict[str, Any]
 
 LOKI = {"type": "loki", "uid": "loki"}
 PROM = {"type": "prometheus", "uid": "prometheus"}
@@ -21,15 +24,26 @@ ALLOWED = SUP + ' | action="Allowed"'
 # which `| json` skips, so they have none and are left out of destination panels.
 DEST = ' | label_format dest="{{or .dst_endpoint_domain .http_request_url_hostname .dst_endpoint_ip}}" | dest!=""'
 
-panels, _id, _y = [], [0], [0]
+panels: list[Panel] = []
+_id, _y = [0], [0]  # last panel id, current row's y (lists, so the helpers can change them)
 
 
-def nid():
+def nid() -> int:
+    """Return the next panel id.
+
+    Returns:
+        A new id, one more than the last.
+    """
     _id[0] += 1
     return _id[0]
 
 
-def row(title):
+def row(title: str) -> None:
+    """Start a row: add its header panel and move down one unit.
+
+    Args:
+        title: The row's title.
+    """
     panels.append(
         {
             "type": "row",
@@ -43,13 +57,30 @@ def row(title):
     _y[0] += 1
 
 
-def place(p, w, h, x):
+def place(p: Panel, w: int, h: int, x: int) -> None:
+    """Add a panel at the current row's y.
+
+    Args:
+        p: The panel, without gridPos and id.
+        w: Width in grid units (24 = full width).
+        h: Height in grid units.
+        x: Left edge in grid units.
+    """
     p["gridPos"] = {"h": h, "w": w, "x": x, "y": _y[0]}
     p["id"] = nid()
     panels.append(p)
 
 
-def stat(title, expr, x, color="text", desc=""):
+def stat(title: str, expr: str, x: int, color: str = "text", desc: str = "") -> None:
+    """Add a 4x4 single-number panel.
+
+    Args:
+        title: The panel's title.
+        expr: The LogQL query (instant).
+        x: Left edge in grid units.
+        color: The number's color.
+        desc: The panel's description (its tooltip).
+    """
     place(
         {
             "type": "stat",
@@ -78,7 +109,28 @@ def stat(title, expr, x, color="text", desc=""):
     )
 
 
-def timeseries(title, targets, w, x, ds=LOKI, desc="", unit="short", stack=True):
+def timeseries(
+    title: str,
+    targets: list[dict[str, str]],
+    w: int,
+    x: int,
+    ds: dict[str, str] = LOKI,
+    desc: str = "",
+    unit: str = "short",
+    stack: bool = True,
+) -> None:
+    """Add a time series panel, 8 units high.
+
+    Args:
+        title: The panel's title.
+        targets: The queries: each an expr and, optionally, legendFormat and other target fields.
+        w: Width in grid units.
+        x: Left edge in grid units.
+        ds: The data source (LOKI or PROM).
+        desc: The panel's description (its tooltip).
+        unit: The y axis unit.
+        stack: Stacked bars when True; lines when False.
+    """
     place(
         {
             "type": "timeseries",
@@ -113,7 +165,18 @@ def timeseries(title, targets, w, x, ds=LOKI, desc="", unit="short", stack=True)
     )
 
 
-def table(title, expr, w, x, h=8, desc="", value="count"):
+def table(title: str, expr: str, w: int, x: int, h: int = 8, desc: str = "", value: str = "count") -> None:
+    """Add a table of an instant query's series, one row per label set, biggest value first.
+
+    Args:
+        title: The panel's title.
+        expr: The LogQL query (instant).
+        w: Width in grid units.
+        x: Left edge in grid units.
+        h: Height in grid units.
+        desc: The panel's description (its tooltip).
+        value: The name of the value column.
+    """
     place(
         {
             "type": "table",
@@ -153,7 +216,17 @@ def table(title, expr, w, x, h=8, desc="", value="count"):
     )
 
 
-def logs(title, expr, w, x, h=9, desc=""):
+def logs(title: str, expr: str, w: int, x: int, h: int = 9, desc: str = "") -> None:
+    """Add a logs panel, newest first.
+
+    Args:
+        title: The panel's title.
+        expr: The LogQL query (range).
+        w: Width in grid units.
+        x: Left edge in grid units.
+        h: Height in grid units.
+        desc: The panel's description (its tooltip).
+    """
     place(
         {
             "type": "logs",
@@ -175,7 +248,12 @@ def logs(title, expr, w, x, h=9, desc=""):
     )
 
 
-def advance(h):
+def advance(h: int) -> None:
+    """Move down past the panels just added, to start the next line of panels.
+
+    Args:
+        h: How far to move, in grid units: the height of the tallest panel on the line.
+    """
     _y[0] += h
 
 

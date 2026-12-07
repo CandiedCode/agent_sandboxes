@@ -25,6 +25,28 @@ TS = re.compile(r"^\[(\d+\.\d+)\]")
 MS = re.compile(r"^\[(\d+)\.(\d{3})\]")
 
 
+def _openshell_logs(start: float) -> str:
+    """Fetch the sandbox's log from the gateway, from a few seconds before a time.
+
+    Args:
+        start: Epoch seconds.
+
+    Returns:
+        The `openshell logs --source sandbox` output; empty if the command failed.
+    """
+    since = max(5, int(time.time() - start) + 5)
+    # No shell: a fixed openshell argument list; only the sandbox name and a number vary.
+    # openshell is found on PATH, like every other openshell call in the suite and the Makefile.
+    p = subprocess.run(  # noqa: S603
+        ["openshell", "logs", sbx.SANDBOX, "--source", "sandbox", "--since", f"{since}s", "-n", "100000"],  # noqa: S607
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    return p.stdout
+
+
 def lines_since(start: float) -> list[str]:
     """Return the OCSF lines OpenShell logged for the sandbox since a time.
 
@@ -34,16 +56,9 @@ def lines_since(start: float) -> list[str]:
     Returns:
         The shorthand lines at or after start, without SSH relay noise.
     """
-    since = max(5, int(time.time() - start) + 5)
-    p = subprocess.run(
-        ["openshell", "logs", sbx.SANDBOX, "--source", "sandbox", "--since", f"{since}s", "-n", "100000"],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
+    logs = _openshell_logs(start)
     out = []
-    for line in p.stdout.splitlines():
+    for line in logs.splitlines():
         if "OCSF" not in line or "ssh relay" in line or "SSH:OPEN" in line:
             continue
         m = TS.match(line)
@@ -86,19 +101,19 @@ def find_denial(lines: list[str], target: str) -> str | None:
     """
     host, port = split_target(target)
     forms = [re.escape(f"{host}:{port}"), re.escape(f"[{host}]:{port}")] if port else []
-    denied = [l for l in lines if " DENIED " in l]
-    for l in denied:
-        if forms and re.search(r"DENIED\s+(\S+\(\d+\)\s+->\s+)?(" + "|".join(forms) + r")(\s|$)", l):
-            return l
+    denied = [line for line in lines if " DENIED " in line]
+    for line in denied:
+        if forms and re.search(r"DENIED\s+(\S+\(\d+\)\s+->\s+)?(" + "|".join(forms) + r")(\s|$)", line):
+            return line
         # DNS-stage refusal: names the host, no port
-        if re.search(r"DENIED\s+(\S+\(\d+\)\s+->\s+)?" + re.escape(host) + r"(\s+\[|\s*$)", l):
-            return l
+        if re.search(r"DENIED\s+(\S+\(\d+\)\s+->\s+)?" + re.escape(host) + r"(\s+\[|\s*$)", line):
+            return line
     # L7 denial: the connection to host:port was allowed, then the HTTP request was denied
     # (those lines carry no host), or the denied request's URL names the host.
-    allowed = any(re.search(r"ALLOWED\s+\S+\(\d+\)\s+->\s+(" + "|".join(forms or [re.escape(host)]) + r")\s", l) for l in lines)
-    for l in denied:
-        if re.search(r"\bHTTP:\w+\b", l) and (allowed or f"//{host}" in l):
-            return l
+    allowed = any(re.search(r"ALLOWED\s+\S+\(\d+\)\s+->\s+(" + "|".join(forms or [re.escape(host)]) + r")\s", line) for line in lines)
+    for line in denied:
+        if re.search(r"\bHTTP:\w+\b", line) and (allowed or f"//{host}" in line):
+            return line
     return None
 
 
@@ -172,7 +187,7 @@ class Recon:
             f"gateway_only={len(self.gateway_only)}",
         ]
         out += [f"loki-only: {describe(e)}" for e in self.loki_only[:20]]
-        out += [f"gateway-only: {l}" for l in self.gateway_only[:20]]
+        out += [f"gateway-only: {line}" for line in self.gateway_only[:20]]
         return "\n".join(out) + "\n"
 
 
@@ -196,16 +211,9 @@ def describe(ev: dict) -> str:
 
 def _gateway_ms(start: float, end: float) -> list[tuple[int, str]]:
     """Return OpenShell's OCSF lines in [start, end] with their times in ms, oldest first."""
-    since = max(5, int(time.time() - start) + 5)
-    p = subprocess.run(
-        ["openshell", "logs", sbx.SANDBOX, "--source", "sandbox", "--since", f"{since}s", "-n", "100000"],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
+    logs = _openshell_logs(start)
     out = []
-    for line in p.stdout.splitlines():
+    for line in logs.splitlines():
         m = MS.match(line)
         if m and "[OCSF ]" in line:
             ms = int(m.group(1) + m.group(2))
@@ -215,15 +223,30 @@ def _gateway_ms(start: float, end: float) -> list[tuple[int, str]]:
 
 
 def _loki_events(start: float, end: float) -> list[dict]:
-    """Return Loki's OpenShell sandbox records in [start, end], deduplicated, oldest first."""
+    """Return Loki's OpenShell sandbox records in [start, end], deduplicated, oldest first.
+
+    Args:
+        start: Epoch seconds.
+        end: Epoch seconds.
+
+    Returns:
+        The parsed records, each with a "_service" key.
+
+    Raises:
+        ValueError: LOKI_URL is not an http or https URL.
+    """
     url = os.environ.get("LOKI_URL", "http://127.0.0.1:3100").rstrip("/")
+    if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
+        msg = f"LOKI_URL must be an http or https URL, not {url!r}"
+        raise ValueError(msg)
     lo, hi = int((start - 60) * 1e9), int((end + 60) * 1e9)
     rows = []
     while lo <= hi:  # pages of 5000 (otel-lgtm's limit), oldest first
         params = urllib.parse.urlencode(
             {"query": '{service_name=~"openshell.*"}', "limit": 5000, "start": lo, "end": hi, "direction": "forward"}
         )
-        with urllib.request.urlopen(f"{url}/loki/api/v1/query_range?{params}", timeout=30) as r:
+        # The scheme is checked above, so this never opens a file: or other non-HTTP URL.
+        with urllib.request.urlopen(f"{url}/loki/api/v1/query_range?{params}", timeout=30) as r:  # noqa: S310
             page = [
                 (int(ts), s["stream"].get("service_name", ""), line) for s in json.load(r)["data"]["result"] for ts, line in s["values"]
             ]

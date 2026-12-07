@@ -17,7 +17,7 @@ import json
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import ClassVar
+from typing import ClassVar, override
 
 MAX_BODY = 1 << 20
 
@@ -59,8 +59,27 @@ class Echo(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(out)
 
-    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _handle
+    def do_GET(self) -> None:
+        """Echo a GET request (http.server calls do_<METHOD>)."""
+        self._handle()
 
+    def do_POST(self) -> None:
+        """Echo a POST request (http.server calls do_<METHOD>)."""
+        self._handle()
+
+    def do_PUT(self) -> None:
+        """Echo a PUT request (http.server calls do_<METHOD>)."""
+        self._handle()
+
+    def do_PATCH(self) -> None:
+        """Echo a PATCH request (http.server calls do_<METHOD>)."""
+        self._handle()
+
+    def do_DELETE(self) -> None:
+        """Echo a DELETE request (http.server calls do_<METHOD>)."""
+        self._handle()
+
+    @override
     def log_message(self, format: str, *args: object) -> None:
         """Write the access-log line to stderr, prefixed with ``echo:``.
 

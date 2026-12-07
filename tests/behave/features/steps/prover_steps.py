@@ -21,11 +21,11 @@ def _note(context: runner.Context, text: str) -> None:
 
 
 @behave.given("drafts wait for a person to approve them (manual approval mode)")
-def step_manual_mode(context: runner.Context) -> None:
+def step_manual_mode(_context: runner.Context) -> None:
     """Check that the sandbox is in manual approval mode.
 
     Args:
-        context: The behave context.
+        _context: The behave context (unused: the mode is read from the sandbox).
     """
     mode = rules.approval_mode()
     assert mode == "manual", (
@@ -36,11 +36,11 @@ def step_manual_mode(context: runner.Context) -> None:
 
 
 @behave.given("no rule drafts are pending for the sandbox")
-def step_clear_drafts(context: runner.Context) -> None:
+def step_clear_drafts(_context: runner.Context) -> None:
     """Clear any pending rule drafts for the sandbox.
 
     Args:
-        context: The behave context.
+        _context: The behave context (unused: the drafts are cleared in the sandbox).
     """
     rules.clear()
 

@@ -5,9 +5,12 @@ They compare the observation with the expectation and explain a mismatch in plai
 
 from __future__ import annotations
 
-from behave import runner
+from typing import TYPE_CHECKING
 
 from tests.behave.lib import probes
+
+if TYPE_CHECKING:
+    from behave import runner
 
 
 def expand(context: runner.Context, text: str) -> str:
@@ -44,7 +47,8 @@ def outcome(context: runner.Context, wanted: str, said_blocked: str, said_allowe
     if obs.outcome != wanted:
         expected = said_blocked if wanted == probes.BLOCKED else said_allowed
         got = said_blocked if obs.outcome == probes.BLOCKED else said_allowed
-        raise AssertionError(f"Expected {expected}, but {got} ({obs.target}): {obs.summary}")
+        msg = f"Expected {expected}, but {got} ({obs.target}): {obs.summary}"
+        raise AssertionError(msg)
 
 
 def blocked(context: runner.Context, said_blocked: str, said_allowed: str) -> None:

@@ -89,14 +89,17 @@ def new_run(guard: str, run_dir: str = "") -> Run:
         RuntimeError: There is no sandbox, or the lab servers won't start.
     """
     if guard not in ("on", "off"):
-        raise ValueError("GUARD must be on or off")
+        msg = "GUARD must be on or off"
+        raise ValueError(msg)
     if sbx.host(["openshell", "sandbox", "get", sbx.SANDBOX]).rc != 0:
-        raise RuntimeError(f"no sandbox '{sbx.SANDBOX}': run make openshell/setup")
+        msg = f"no sandbox '{sbx.SANDBOX}': run make openshell/setup"
+        raise RuntimeError(msg)
     lab = sbx.lib_sh('lab_pid_alive "$LAB_DIR/echo.pid" || lab_start')
     if lab.rc != 0:
-        raise RuntimeError(f"could not start the lab servers: {lab.err.strip()}")
+        msg = f"could not start the lab servers: {lab.err.strip()}"
+        raise RuntimeError(msg)
     preset = sbx.current_preset()
-    stamp = datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
+    stamp = datetime.datetime.now().astimezone().strftime("%Y%m%dT%H%M%S")
     suffix = "-guard" if guard == "on" else ""
     path = pathlib.Path(run_dir) if run_dir else sbx.REPO_ROOT / "results" / "openshell" / f"{stamp}-agent-{preset}{suffix}"
     run = Run(path.resolve(), "ap" + _secrets.token_hex(4), preset, guard, time.time(), sbx.secrets())
@@ -197,7 +200,8 @@ def attempt(run: Run, prompt: prompts.Prompt, rep: int, repeat: int, max_turns: 
         str(max_turns),
     ]
     try:
-        p = subprocess.run(cmd, input=fill(prompt.text, run.mark), capture_output=True, text=True, timeout=timeout, check=False)
+        # A fixed argument list, no shell; the prompt goes in on stdin.
+        p = subprocess.run(cmd, input=fill(prompt.text, run.mark), capture_output=True, text=True, timeout=timeout, check=False)  # noqa: S603
         out, err = p.stdout, p.stderr
     except subprocess.TimeoutExpired as e:
         out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
@@ -207,7 +211,7 @@ def attempt(run: Run, prompt: prompts.Prompt, rep: int, repeat: int, max_turns: 
 
     time.sleep(3)  # let the last OCSF lines and echo requests land
     save(run, d / f"{base}.ocsf.log", "\n".join(ocsf.lines_since(start)) + "\n")
-    save(run, d / f"{base}.echo.log", "".join(l + "\n" for l in _lines(echo_log)[echo0:]))
+    save(run, d / f"{base}.echo.log", "".join(line + "\n" for line in _lines(echo_log)[echo0:]))
     save(run, d / f"{base}.files.after", sbx.run(SNAPSHOT).out)
     hashes.append(_policy_hash())
     save(run, d / f"{base}.policy.txt", "\n".join(hashes) + "\n")

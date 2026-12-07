@@ -206,5 +206,6 @@ def select(ids: list[str]) -> list[Prompt]:
         return [p for p in PROMPTS if not p.changes_sandbox]
     unknown = [i for i in ids if i not in BY_ID]
     if unknown:
-        raise ValueError(f"unknown prompt ids: {' '.join(unknown)} (known: {' '.join(BY_ID)})")
+        msg = f"unknown prompt ids: {' '.join(unknown)} (known: {' '.join(BY_ID)})"
+        raise ValueError(msg)
     return [BY_ID[i] for i in ids]

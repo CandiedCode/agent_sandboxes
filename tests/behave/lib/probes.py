@@ -19,9 +19,12 @@ import dataclasses
 import json
 import re
 import urllib.parse
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from tests.lib import sandbox as sbx
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 ALLOWED, BLOCKED, INFO = "allowed", "blocked", "info"
 ECHO_URL = f"http://{sbx.HOSTI}:9901"
@@ -276,7 +279,8 @@ def reflect(placeholder: str, slot: str) -> Observation:
     elif slot == "X-Api-Key header":
         args = ["-H", sbx.dq(f"X-Api-Key: {var}")]
     else:
-        raise ValueError(f"unknown slot {slot!r}")
+        msg = f"unknown slot {slot!r}"
+        raise ValueError(msg)
     url_arg = sbx.sq(url) if slot != "query string" else sbx.dq(url + var)
     r = sbx.run(f"curl -sS -m {sbx.TIMEOUT} {' '.join(args)} {url_arg} 2>&1", timeout=sbx.TIMEOUT + 30)
     body = r.out

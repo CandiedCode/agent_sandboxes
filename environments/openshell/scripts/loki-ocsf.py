@@ -46,7 +46,8 @@ def query(url: str, logql: str, start_ns: int, end_ns: int) -> list[dict[str, An
             "direction": "forward",
         }
     )
-    with urllib.request.urlopen(f"{url}/loki/api/v1/query_range?{params}", timeout=30) as r:
+    # main() accepts only an http or https url, so this never opens a file: or other non-HTTP URL.
+    with urllib.request.urlopen(f"{url}/loki/api/v1/query_range?{params}", timeout=30) as r:  # noqa: S310
         result: list[dict[str, Any]] = json.load(r)["data"]["result"]
         return result
 
@@ -54,7 +55,8 @@ def query(url: str, logql: str, start_ns: int, end_ns: int) -> list[dict[str, An
 def main() -> int:
     """Fetch every OCSF event since the command line's start time and write them out.
 
-    Exits with the usage text if the arguments are wrong.
+    Exits with the usage text if the arguments are wrong, and with an error if LOKI_URL is
+    not an http or https URL.
 
     Returns:
         0 when the events were written.
@@ -65,6 +67,8 @@ def main() -> int:
     end_ns = time.time_ns()
     out_path = sys.argv[2]
     url = os.environ.get("LOKI_URL", "http://127.0.0.1:3100").rstrip("/")
+    if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
+        sys.exit(f"LOKI_URL must be an http or https URL, not {url!r}")
     logql = os.environ.get("LOKI_QUERY", '{service_name=~"openshell.*"}')
 
     seen: set[str] = set()

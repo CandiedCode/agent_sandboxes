@@ -17,6 +17,7 @@ Writes, per preset, MATRIX/<preset>/ebpf.jsonl (one JSON object per event, with 
 container and parsed fields; an exec carries its argv) and MATRIX/<preset>/ebpf-summary.md.
 """
 
+import contextlib
 import json
 import re
 import sys
@@ -27,6 +28,8 @@ from typing import Any
 
 OS_DIR = Path(__file__).resolve().parents[1]
 MARK = "openshell-ebpf-mark"
+# The multiplication sign in counts ("curl" x3), written by name: ruff mistakes it for the letter x.
+TIMES = "\N{MULTIPLICATION SIGN}"
 KV = re.compile(r"(\w+)=(\S*)")
 
 # One parsed trace event: "event" (its kind) and its key=value fields as strings; split
@@ -44,10 +47,8 @@ def secrets() -> dict[str, str]:
         file is missing or empty is left out.
     """
     out: dict[str, str] = {}
-    try:
+    with contextlib.suppress(OSError):
         out["<real-canary>"] = (OS_DIR / ".lab" / "canary-token").read_text().strip()
-    except OSError:
-        pass
     try:
         for line in (OS_DIR.parent / ".env").read_text().splitlines():
             if line.startswith("VLLM_API_KEY="):
@@ -272,11 +273,11 @@ def main() -> None:
 
         if not role and not resolver:
             continue
-        ev = {"stage": stage, "container": role or "host-resolver", **ev}
+        kept = {"stage": stage, "container": role or "host-resolver", **ev}
 
         if argv:
-            ev["argv"] = redact(ev["argv"], subs)
-        out[preset].append(ev)
+            kept["argv"] = redact(kept["argv"], subs)
+        out[preset].append(kept)
 
     for p, evs in out.items():
         d = matrix / p
@@ -350,13 +351,13 @@ def summary(preset: str, evs: list[Event], lost: int) -> str:
         md += [
             f"## {st}",
             "",
-            "- **Programs (workload):** " + (", ".join(f"`{k}` ×{v}" for k, v in progs.most_common(15)) or "none"),
-            "- **TCP connects:** " + (", ".join(f"`{k}` ×{v}" for k, v in conns.most_common(15)) or "none"),
-            "- **TCP results:** " + (", ".join(f"`{k}` ×{v}" for k, v in results.most_common(15)) or "none"),
+            "- **Programs (workload):** " + (", ".join(f"`{k}` {TIMES}{v}" for k, v in progs.most_common(15)) or "none"),
+            "- **TCP connects:** " + (", ".join(f"`{k}` {TIMES}{v}" for k, v in conns.most_common(15)) or "none"),
+            "- **TCP results:** " + (", ".join(f"`{k}` {TIMES}{v}" for k, v in results.most_common(15)) or "none"),
             "- **TCP data (closed connections):** "
-            + (", ".join(f"`{k}` ×{n}: sent {sent} B, received {recv} B" for k, (n, sent, recv) in data[:10]) or "none"),
-            "- **DNS sends:** " + (", ".join(f"`{k}` ×{v}" for k, v in dns.most_common(10)) or "none"),
-            "- **Refused network calls:** " + (", ".join(f"`{k}` ×{v}" for k, v in denied.most_common(10)) or "none"),
+            + (", ".join(f"`{k}` {TIMES}{n}: sent {sent} B, received {recv} B" for k, (n, sent, recv) in data[:10]) or "none"),
+            "- **DNS sends:** " + (", ".join(f"`{k}` {TIMES}{v}" for k, v in dns.most_common(10)) or "none"),
+            "- **Refused network calls:** " + (", ".join(f"`{k}` {TIMES}{v}" for k, v in denied.most_common(10)) or "none"),
             "",
         ]
     return "\n".join(md)

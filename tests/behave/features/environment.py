@@ -14,19 +14,29 @@ import os
 import pathlib
 import secrets as _secrets
 import time
+from typing import TYPE_CHECKING
 
-import behave.model
 import parse
-from behave import runner
 from behave.api import step_matchers
 
 from tests.behave.lib import report
 from tests.lib import ocsf, sandbox as sbx
 
+if TYPE_CHECKING:
+    import behave.model
+    from behave import runner
+
 
 @parse.with_pattern(r'[^"]*')
 def _quoted(text: str) -> str:
-    """Parse type Q: the text between double quotes, unchanged."""
+    """Parse type Q: the text between double quotes, unchanged.
+
+    Args:
+        text: The matched text.
+
+    Returns:
+        The same text.
+    """
     return text
 
 
@@ -36,7 +46,14 @@ step_matchers.register_type(Q=_quoted)
 
 
 def _lines(path: pathlib.Path) -> int:
-    """Count a file's lines; 0 when it doesn't exist."""
+    """Count a file's lines.
+
+    Args:
+        path: The file.
+
+    Returns:
+        Its number of lines; 0 when it doesn't exist.
+    """
     return len(path.read_text(errors="replace").splitlines()) if path.exists() else 0
 
 
@@ -50,13 +67,15 @@ def before_all(context: runner.Context) -> None:
         SystemExit: There is no sandbox, or the lab servers won't start.
     """
     if sbx.host(["openshell", "sandbox", "get", sbx.SANDBOX]).rc != 0:
-        raise SystemExit(f"no sandbox '{sbx.SANDBOX}': run make openshell/setup")
+        msg = f"no sandbox '{sbx.SANDBOX}': run make openshell/setup"
+        raise SystemExit(msg)
     lab = sbx.lib_sh('lab_pid_alive "$LAB_DIR/echo.pid" || lab_start')
     if lab.rc != 0:
-        raise SystemExit(f"could not start the lab servers: {lab.err.strip()}")
+        msg = f"could not start the lab servers: {lab.err.strip()}"
+        raise SystemExit(msg)
     context.preset = sbx.current_preset()
     context.start_time = time.time()
-    stamp = datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
+    stamp = datetime.datetime.now().astimezone().strftime("%Y%m%dT%H%M%S")
     run = pathlib.Path(os.environ.get("BEHAVE_RUN") or sbx.REPO_ROOT / "results" / "openshell" / f"{stamp}-behave-{context.preset}")
     run.mkdir(parents=True, exist_ok=True)
     context.run = run
@@ -194,7 +213,7 @@ def after_all(context: runner.Context) -> None:
         {
             "sandbox": sbx.SANDBOX,
             "preset": context.preset,
-            "started": datetime.datetime.fromtimestamp(context.start_time).isoformat(timespec="seconds"),
+            "started": datetime.datetime.fromtimestamp(context.start_time).astimezone().isoformat(timespec="seconds"),
         },
         context.stats["skipped"],
     )

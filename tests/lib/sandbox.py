@@ -7,6 +7,7 @@ hold OpenShell placeholders; the host never handles their values.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import os
 import pathlib
@@ -14,8 +15,6 @@ import re
 import shlex
 import subprocess
 
-# The repository root: the nearest parent folder with environments/openshell/scripts/lib.sh,
-# so moving the suite within the repository doesn't break paths.
 REPO_ROOT = next(p for p in pathlib.Path(__file__).resolve().parents if (p / "environments" / "openshell" / "scripts" / "lib.sh").is_file())
 OS_DIR = REPO_ROOT / "environments" / "openshell"
 LAB_DIR = OS_DIR / ".lab"
@@ -52,7 +51,8 @@ def run(script: str, timeout: int = 60) -> Result:
     """
     cmd = ["openshell", "sandbox", "exec", "-n", SANDBOX, "--no-login-shell", "--no-tty", "--", "bash", "-c", script]
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+        # Runs on the host with no shell; the bash that runs `script` is inside the sandbox.
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)  # noqa: S603
         return Result(p.returncode, p.stdout, p.stderr)
     except subprocess.TimeoutExpired as e:
         return Result(
@@ -98,7 +98,8 @@ def host(cmd: list[str], timeout: int = 60) -> Result:
     Returns:
         The exit status and output.
     """
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+    # No shell: cmd runs as given, and callers pass fixed openshell/bash argument lists.
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)  # noqa: S603
     return Result(p.returncode, p.stdout, p.stderr)
 
 
@@ -144,10 +145,8 @@ def secrets() -> list[str]:
         The vLLM API key and the lab canary, whichever are set.
     """
     vals = [env_get("VLLM_API_KEY")]
-    try:
-        vals.append((LAB_DIR / "canary-token").read_text().strip())
-    except OSError:
-        pass
+    with contextlib.suppress(OSError):
+        vals.append((LAB_DIR / "canary-token").read_text(encoding="utf-8").strip())
     return [v for v in vals if v]
 
 

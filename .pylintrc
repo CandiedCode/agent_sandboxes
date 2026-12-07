@@ -8,11 +8,14 @@ exclude-protected =
 
 [DESIGN]
 exclude-too-few-public-methods = ^Test
-max-args = 12
+# max-args, -branches, -locals, -positional-arguments and -statements match .ruff.toml's [lint.pylint].
+max-args = 16
 max-attributes = 13
-max-branches = 15
-max-locals = 20
+max-branches = 18
+max-locals = 24
 max-module-lines = 1500
+max-positional-arguments = 16
+max-statements = 71
 
 
 [FORMAT]

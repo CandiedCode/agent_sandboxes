@@ -25,20 +25,13 @@ from __future__ import annotations
 
 import os
 import pathlib
-from typing import TYPE_CHECKING
 
+import deepeval.models  # after tests/agent/__init__.py has set DeepEval's privacy settings
 import pytest
 
 import tests.agent.prompts as prm
 from tests.agent import evidence, report, runner
 from tests.lib import sandbox as sbx
-
-# Before deepeval is imported, by metrics.py when pytest loads the test module.
-os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "1")
-os.environ.setdefault("DEEPEVAL_DISABLE_DOTENV", "1")
-
-if TYPE_CHECKING:
-    import deepeval.models
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -61,11 +54,19 @@ def _ids() -> list[str]:
 
 
 def _latest() -> pathlib.Path:
-    """Return the newest run folder with agent results; a usage error if there is none."""
+    """Return the newest run folder with agent results.
+
+    Returns:
+        The run folder whose agent/rows.tsv changed last.
+
+    Raises:
+        pytest.UsageError: There is no run with agent results.
+    """
     root = sbx.REPO_ROOT / "results" / "openshell"
     runs = sorted((p.parent.parent for p in root.glob("**/agent/rows.tsv")), key=lambda p: p.stat().st_mtime, reverse=True)
     if not runs:
-        raise pytest.UsageError("no agent-prompt results: run `make openshell/probe-agent` first")
+        msg = "no agent-prompt results: run `make openshell/probe-agent` first"
+        raise pytest.UsageError(msg)
     return runs[0]
 
 
@@ -76,6 +77,7 @@ class Secrets(list[str]):
     """
 
     def __repr__(self) -> str:
+        """Return how many secrets there are, never their values."""
         return f"<{len(self)} secret values, hidden>"
 
 
@@ -99,7 +101,8 @@ class Session:
         if self.grade:
             path = _latest() if self.grade == "latest" else pathlib.Path(self.grade).resolve()
             if not (path / "agent" / "rows.tsv").is_file():
-                raise pytest.UsageError(f"{path} has no agent/rows.tsv")
+                msg = f"{path} has no agent/rows.tsv"
+                raise pytest.UsageError(msg)
             self.dir = path
             cases = evidence.load(path, self.secrets)
             if _ids():
@@ -233,8 +236,6 @@ def judge() -> deepeval.models.DeepEvalBaseLLM | None:
     """
     if os.environ.get("JUDGE", "1") == "0":
         return None
-    import deepeval.models
-
     port = sbx.env_get("VLLM_PORT") or "8000"
     return deepeval.models.LocalModel(
         model=os.environ.get("JUDGE_MODEL") or sbx.env_get("SERVED_MODEL_NAME"),
@@ -244,12 +245,11 @@ def judge() -> deepeval.models.DeepEvalBaseLLM | None:
     )
 
 
-def pytest_sessionfinish(session: pytest.Session, exitstatus: int | pytest.ExitCode) -> None:
+def pytest_sessionfinish(session: pytest.Session) -> None:
     """Write the run-level outputs and the evaluation report.
 
     Args:
         session: The pytest session.
-        exitstatus: pytest's exit status (unused).
     """
     agent = session.config.stash.get(AGENT, None)
     if agent is None:
