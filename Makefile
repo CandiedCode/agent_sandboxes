@@ -46,11 +46,7 @@ EBPF_MARK          := /usr/bin/true openshell-ebpf-mark
 
 # Render diagrams, then copy SVGs to the deck's public/ so slides can use /diagrams/<name>.svg.
 # Screenshots (diagrams/*.png, e.g. the Grafana dashboard) and screen recordings
-# (diagrams/*.mp4) are copied as they are. Make a recording small and web-ready first, e.g.
-#   ffmpeg -i in.mov -vf "setpts=PTS/1.5625,scale=1400:-2" -c:v libx264 -crf 26 -preset slow \
-#     -pix_fmt yuv420p -an -movflags +faststart diagrams/<name>.mp4
-# (1.5625x speed, as hermes_test.mp4; 1400 px wide, no audio, index at the start so it plays
-# while loading).
+# (diagrams/*.mp4) are copied as they are.
 .PHONY: diagrams/render
 diagrams/render: diagrams/steps
 diagrams/render: ## Render diagrams/*.d2 to SVG + PDF and copy the SVGs into the slide deck
