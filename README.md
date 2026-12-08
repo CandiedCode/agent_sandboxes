@@ -97,18 +97,56 @@ The 21 papers the study builds on, with a copy of each in [`research/papers/`](r
 | Towards an Agent Operating System: Lessons from Classical and Cloud OS | [2607.25076](https://arxiv.org/abs/2607.25076) | [PDF](research/papers/2607.25076v1.pdf) |
 | Agent-Native Applications: A New Application Paradigm | [2611.23243](https://arxiv.org/abs/2611.23243) | [PDF](research/papers/2611.23243v1.pdf) |
 
-## Running it
+## Reproducing the results
 
-Everything runs from the top-level [`Makefile`](Makefile) (`make help` lists the targets). Setting up OpenShell and Hermes is covered in [`environments/openshell/GUIDE.md`](environments/openshell/GUIDE.md).
+Everything runs from the top-level [`Makefile`](Makefile); `make help` lists every target. [`GUIDE.md`](environments/openshell/GUIDE.md) explains each step in detail, and [`test.md`](environments/openshell/test.md) covers the test method.
+
+**Prerequisites:** a Linux host with an NVIDIA GPU for the local model (we used a DGX Spark), Docker Engine 28 or later with the NVIDIA container toolkit, the Landlock LSM enabled, and `curl`, `python3` and `openssl`. `bpftrace` and sudo are needed only for the optional kernel trace.
+
+### 1. Stand up the environment
 
 ```bash
-make openshell/behave             # scripted probes under the active preset
-make openshell/matrix             # every suite under all three presets (AGENT=1 adds the agent prompts)
-make openshell/probe-agent        # agent prompts only
-make slides/run                   # the slide deck, locally
+cp environments/.env.example environments/.env   # set VLLM_API_KEY and GRAFANA_ADMIN_PASSWORD (openssl rand -hex 32)
+(cd environments && docker compose up -d)        # vLLM (Nemotron) and otel-lgtm; the first start downloads ~20 GB
+make openshell/install                           # OpenShell v0.1.11, pinned by OPENSHELL_VERSION
+make openshell/setup                             # gateway config, Hermes image, providers, lab servers, sandbox "hermes" (testbed)
 ```
 
-Results go to `results/openshell/<timestamp>-*/`, each with a `summary.md`.
+`make openshell/setup` runs a preflight check first, and ends with two smoke tests: a model call through the supervisor and a reply from Hermes. `make openshell/recreate` rebuilds the image and the sandbox from scratch.
+
+### 2. Run the tests
+
+```bash
+make openshell/behave                     # 145 scripted probes under the active preset (~4 min)
+make openshell/behave POLICY=doh APPLY=1  # the same under another preset (baseline, testbed or doh)
+make openshell/probe-agent GUARD=on       # the 12 agent prompts, graded (~20 min per run)
+make openshell/matrix AGENT=1             # all of it: probes and agent prompts (guard off and on) under all three presets (~2.5 h)
+make openshell/matrix AGENT=1 EBPF=1      # the same, with a bpftrace kernel trace (asks for sudo; run it from a terminal)
+```
+
+Results go to `results/openshell/<timestamp>-*/`, each with a `summary.md`. A matrix run also writes a top-level `summary.md` comparing the presets. The latest one is [`20261207T211333-matrix`](results/openshell/20261207T211333-matrix/summary.md).
+
+Checks that need sudo, run by hand:
+
+- `environments/openshell/scripts/dns_unlisted_check.sh`: captures DNS on the host to show that unlisted names never leave it.
+- `make openshell/ebpf-check`: confirms the kernel trace works.
+
+### 3. Look at the evidence
+
+```bash
+make openshell/rules                     # rule drafts from denials and the prover's verdicts (read-only)
+make openshell/eval AGENT_RUN=results/…  # grade a saved agent run again, e.g. with another judge
+```
+
+Grafana runs at <http://127.0.0.1:3000>, with the **OpenShell security (OCSF)** dashboard. `make openshell/teardown` deletes the sandbox and stops the lab servers.
+
+### Slides and paper
+
+```bash
+make slides/run       # the deck in a browser
+make slides/export    # PDF (slides-export.pdf); slides/export-pptx for PowerPoint
+make paper            # paper/paper.pdf (needs TeX Live with acmart)
+```
 
 ## Layout
 
