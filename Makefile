@@ -47,11 +47,11 @@ EBPF_MARK          := /usr/bin/true openshell-ebpf-mark
 # Render diagrams, then copy SVGs to the deck's public/ so slides can use /diagrams/<name>.svg.
 # Screenshots (diagrams/*.png, e.g. the Grafana dashboard) and screen recordings
 # (diagrams/*.mp4) are copied as they are.
+# As in diagrams/steps, a diagram that sets its own layout-engine (e.g. tala) keeps it.
 .PHONY: diagrams/render
 diagrams/render: diagrams/steps
 diagrams/render: ## Render diagrams/*.d2 to SVG + PDF and copy the SVGs into the slide deck
 	mkdir -p $(DIAGRAM_OUT) "$(SLIDES_DIR)/public/diagrams"
-	# As in diagrams/steps, a diagram that sets its own layout-engine (e.g. tala) keeps it.
 	set -e; for src in $(DIAGRAM_SRC); do \
 		name=$$(basename $$src .d2); \
 		if grep -q 'layout-engine:' $$src; then layout=""; else layout="--layout $(LAYOUT)"; fi; \
