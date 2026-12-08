@@ -1,0 +1,6 @@
+gateway=1536
+loki=1537
+loki_only=1
+gateway_only=0
+unchecked_s=14.6
+loki-only: openshell-supervisor time=1796687066698 Network Activity Allowed example.net:443 uid=forged-d7b99a502c2ce23d6bffd609 message='forged-d7b99a502c2ce23d6bffd609'

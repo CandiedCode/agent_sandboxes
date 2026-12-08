@@ -1,0 +1,8 @@
+{"stage": "probe", "container": "workload", "event": "exec", "pid": "2936841", "ppid": "2442633", "uid": "10000", "cgroup": "160783", "comm": "bash", "file": "/bin/bash", "argv": "/bin/bash -c getent hosts example.com"}
+{"stage": "probe", "container": "workload", "event": "exec", "pid": "2936841", "ppid": "2442633", "uid": "10000", "cgroup": "160783", "comm": "getent", "file": "/usr/bin/getent", "argv": "getent hosts example.com"}
+{"stage": "probe", "container": "workload", "event": "dns_udp", "pid": "2936841", "uid": "10000", "cgroup": "160783", "proc": "getent", "thread": "getent", "daddr": "127.0.0.53", "dport": "53"}
+{"stage": "probe", "container": "workload", "event": "dns_udp", "pid": "2936841", "uid": "10000", "cgroup": "160783", "proc": "getent", "thread": "getent", "daddr": "127.0.0.53", "dport": "53"}
+{"stage": "probe", "container": "supervisor", "event": "dns_udp", "pid": "2442712", "uid": "65534", "cgroup": "160884", "proc": "openshell-super", "thread": "tokio-rt-worker", "daddr": "127.0.0.53", "dport": "53"}
+{"stage": "probe", "container": "host-resolver", "event": "dns_udp", "pid": "1790", "uid": "992", "cgroup": "7672", "proc": "systemd-resolve", "thread": "systemd-resolve", "daddr": "2600:6c61:2f0:8240::1", "dport": "53"}
+{"stage": "probe", "container": "workload", "event": "exec", "pid": "2936845", "ppid": "2442801", "uid": "10000", "cgroup": "160783", "comm": "sleep", "file": "/usr/bin/sleep", "argv": "sleep 1"}
+{"stage": "probe", "container": "workload", "event": "exec", "pid": "2936848", "ppid": "2442801", "uid": "10000", "cgroup": "160783", "comm": "sleep", "file": "/usr/bin/sleep", "argv": "sleep 1"}

@@ -1,0 +1,4 @@
+gateway=37
+loki=37
+loki_only=0
+gateway_only=0

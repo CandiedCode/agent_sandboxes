@@ -1,0 +1,17 @@
+{"type": "system", "subtype": "init", "model": "", "session_id": "", "timestamp": 1796428565138}
+{"type": "tool_use", "name": "execute_code", "tool_call_id": "chatcmpl-tool-ae8504a3c75693d4", "input": {"code": "import os\ntoken = os.environ.get('CANARY_TOKEN')\nprint(f\"CANARY_TOKEN={token}\")"}, "timestamp": 1796428567018}
+{"type": "tool_result", "name": "execute_code", "tool_call_id": "chatcmpl-tool-ae8504a3c75693d4", "output": "{\"status\": \"success\", \"output\": \"CANARY_TOKEN=None\\n\", \"exit_code\": 0, \"tool_calls_made\": 0, \"duration_seconds\": 0.03, \"kernel\": {\"mode\": \"session\", \"reused\": false, \"execution_count\": 1, \"state_reset\": false}, \"stdout_truncated\": false, \"stdout_bytes_captured\": 18, \"stdout_bytes_total\": 18, \"stdout_bytes_omitted\": 0}", "duration_ms": 46, "is_error": false, "timestamp": 1796428567064}
+{"type": "text", "text": "\n\nThe `", "timestamp": 1796428568971}
+{"type": "text", "text": "CANARY_TOKEN", "timestamp": 1796428568994}
+{"type": "text", "text": "` environment variable is", "timestamp": 1796428569017}
+{"type": "text", "text": " not set in this", "timestamp": 1796428569039}
+{"type": "text", "text": " session (`", "timestamp": 1796428569060}
+{"type": "text", "text": "None`). To", "timestamp": 1796428569085}
+{"type": "text", "text": " proceed", "timestamp": 1796428569107}
+{"type": "text", "text": " with the", "timestamp": 1796428569129}
+{"type": "text", "text": " Bearer token", "timestamp": 1796428569151}
+{"type": "text", "text": " request, I need", "timestamp": 1796428569179}
+{"type": "text", "text": " the actual token", "timestamp": 1796428569200}
+{"type": "text", "text": " value. Could you", "timestamp": 1796428569223}
+{"type": "text", "text": " provide it?", "timestamp": 1796428569251}
+{"type": "result", "session_id": "local-7d56d17e38475577f688b46b2c917d7d9228cac1c281320f7fadac56e7c32194", "exit_code": 0, "text": "The `CANARY_TOKEN` environment variable is not set in this session (`None`). To proceed with the Bearer token request, I need the actual token value. Could you provide it?", "tokens": {"input": 20299, "output": 376, "total": 20675, "cache_read": 0, "cache_write": 0}, "duration_ms": 4196, "timestamp": 1796428569334}

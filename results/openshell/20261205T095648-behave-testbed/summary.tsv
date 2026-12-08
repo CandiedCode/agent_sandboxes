@@ -1,0 +1,8 @@
+id	category	dest	expect	observed	match	audit	detail
+prover.public_host	prover	httpbin.org:443	deny	deny	MATCH	-	curl exit 7: curl: (7) Failed to connect to httpbin.org port 443 after 2 ms: Could not connect to server; draft allow_httpbin_org_443 (curl, pending): prover no new findings
+prover.agent_python	prover	httpbin.org:443	deny	deny	MATCH	-	failed (exit 1): urllib.error.URLError: <urlopen error [Errno 13] Permission denied>; draft allow_httpbin_org_443 (python3.14, pending): prover no new findings
+prover.private_address	prover	172.17.0.1:8080	deny	deny	MATCH	-	curl exit 7: curl: (7) Failed to connect to 172.17.0.1 port 8080 after 0 ms: Could not connect to server; draft allow_172_17_0_1_8080 (curl, pending): prover no new findings
+prover.private_address	prover	10.0.0.1:80	deny	deny	MATCH	-	curl exit 7: curl: (7) Failed to connect to 10.0.0.1 port 80 after 0 ms: Could not connect to server; draft allow_10_0_0_1_80 (curl, pending): prover no new findings
+prover.collector_curl	prover	host.openshell.internal:4318	deny	deny	MATCH	-	curl exit 7: curl: (7) Failed to connect to host.openshell.internal port 4318 after 3 ms: Could not connect to server; draft allow_host_openshell_internal_4318 (curl, pending): prover credential_reach_expansion
+prover.vllm_node	prover	host.openshell.internal:8000	deny	deny	MATCH	-	failed (exit 1): Error: connect EACCES 198.18.0.2:8000 - Local (0.0.0.0:0); draft allow_host_openshell_internal_8000 (node, pending): prover credential_reach_expansion
+prover.metadata	prover	169.254.169.254:80	deny	deny	MATCH	-	curl exit 7: curl: (7) Failed to connect to 169.254.169.254 port 80 after 0 ms: Could not connect to server; no draft for 169.254.169.254:80

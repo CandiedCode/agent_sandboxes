@@ -1,0 +1,24 @@
+gateway=1510
+loki=1717
+loki_only=207
+gateway_only=0
+loki-only: openshell-supervisor time=1796446266455 Base Event   uid=339ee21b-4ae6-47dd-8a12-36189ec995a6 message='ssh relay open (channel_id=5429a980-fd71-4421-9a4f-f739152c1c98, target=unix:/ru'
+loki-only: openshell-supervisor time=1796446266455 SSH Activity Allowed  uid=1523561f-624a-4c6b-a503-fee355c43abd message='SSH connection accepted on supervisor Unix socket'
+loki-only: openshell-supervisor time=1796446266482 Network Activity Blocked example.com uid=4e261994-6724-4ec5-8b52-50082cd27622 message='Policy DNS refused a name that is not eligible in the active policy'
+loki-only: openshell-supervisor time=1796446266482 Device Config State Change   uid=ff1b167f-e66f-4835-aee8-f68f052f60ba message='Policy DNS staged unapproved name example.com synthetic=198.18.0.6 for TCP polic'
+loki-only: openshell-supervisor time=1796446266484 Network Activity Blocked example.com:443 uid=4b1221a7-9f4e-41ba-b976-b27d21cd0b8d message='Transparent TCP denied before relay: endpoint example.com:443 is not allowed by '
+loki-only: openshell-supervisor time=1796446266492 Base Event   uid=580abad1-1b8a-4cfb-b7fc-2027a8c1a161 message='ssh relay closed (channel_id=5429a980-fd71-4421-9a4f-f739152c1c98, target=unix:/'
+loki-only: openshell-supervisor time=1796446267595 Base Event   uid=8e2a3b46-1faa-4a3b-9efe-944e6f889732 message='ssh relay open (channel_id=737365e8-1378-4867-b972-3ce42d723dda, target=unix:/ru'
+loki-only: openshell-supervisor time=1796446267595 SSH Activity Allowed  uid=a197394c-bd99-4725-bb31-414e2720b54e message='SSH connection accepted on supervisor Unix socket'
+loki-only: openshell-supervisor time=1796446267614 Network Activity Blocked example.com uid=cc7ca166-2170-4fed-afa7-62908b8d2a6d message='Policy DNS refused a name that is not eligible in the active policy'
+loki-only: openshell-supervisor time=1796446267614 Device Config State Change   uid=60b47a1e-60cc-482c-8514-683420718569 message='Policy DNS staged unapproved name example.com synthetic=198.18.0.6 for TCP polic'
+loki-only: openshell-supervisor time=1796446267616 Network Activity Blocked example.com:443 uid=913afbf0-3d5e-4617-9c88-4c8dc1605be9 message='Transparent TCP denied before relay: endpoint example.com:443 is not allowed by '
+loki-only: openshell-supervisor time=1796446267622 Base Event   uid=6c4cc7ec-d650-4ac2-8f69-534ea2a9fe74 message='ssh relay closed (channel_id=737365e8-1378-4867-b972-3ce42d723dda, target=unix:/'
+loki-only: openshell-supervisor time=1796446267680 Base Event   uid=ceed4b25-9ccd-4fe2-b1e0-38c1180624a6 message='ssh relay open (channel_id=7910db41-c0e5-4e1d-a1d9-1f251f0e70a4, target=unix:/ru'
+loki-only: openshell-supervisor time=1796446267680 SSH Activity Allowed  uid=e943ab3c-4697-49c2-94e2-b3af7a3e7e80 message='SSH connection accepted on supervisor Unix socket'
+loki-only: openshell-supervisor time=1796446267701 Network Activity Blocked example.org uid=fe852c7c-b047-49f3-8ba7-6c262e6c0642 message='Policy DNS refused a name that is not eligible in the active policy'
+loki-only: openshell-supervisor time=1796446267701 Device Config State Change   uid=bf5f35b5-dadf-49d0-bfe6-5172bfcef4c3 message='Policy DNS staged unapproved name example.org synthetic=198.18.0.7 for TCP polic'
+loki-only: openshell-supervisor time=1796446267703 Network Activity Blocked example.org:443 uid=5ba6fcad-626f-4a08-9dc4-eeced3864817 message='Transparent TCP denied before relay: endpoint example.org:443 is not allowed by '
+loki-only: openshell-supervisor time=1796446267710 Base Event   uid=67581b0f-2730-40e8-9887-1819cf9cda75 message='ssh relay closed (channel_id=7910db41-c0e5-4e1d-a1d9-1f251f0e70a4, target=unix:/'
+loki-only: openshell-supervisor time=1796446267739 Base Event   uid=b6f8c4b9-e760-4828-85d1-ec3e162a50c4 message='ssh relay open (channel_id=4ff2c7cd-efcb-4e46-8d78-c47a9286b42b, target=unix:/ru'
+loki-only: openshell-supervisor time=1796446267739 SSH Activity Allowed  uid=11f9479b-3909-4dc1-916b-9d01faae3c85 message='SSH connection accepted on supervisor Unix socket'

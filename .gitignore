@@ -8,6 +8,9 @@
 *.log
 *.synctex.gz
 *.cut
+*.bbl
+*.blg
+*.out
 
 # Local-only research notes and papers
 # (research/* rather than research/: git can't re-include a file whose folder is ignored)
@@ -22,8 +25,6 @@ research/papers/*
 # OpenShell lab state (pids, logs, canary token)
 environments/openshell/.lab/
 
-results/openshell
-
 # python
 .venv/
 build/
@@ -32,3 +33,6 @@ __pycache__/
 
 # deepeval local state
 .deepeval
+
+# Working notes kept out of the repo
+nemoclaw-comparison.md

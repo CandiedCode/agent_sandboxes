@@ -1,0 +1,24 @@
+gateway=1544
+loki=1605
+loki_only=61
+gateway_only=0
+loki-only: openshell-supervisor time=1796451660829 Base Event   uid=23922f81-3767-4a3c-b471-da3332b096b8 message='ssh relay open (channel_id=41404dd0-3284-41fe-8bac-7e05fc6a8ca2, target=unix:/ru'
+loki-only: openshell-supervisor time=1796451660830 SSH Activity Allowed  uid=a43d63b0-e51a-4d2d-97f5-19c2135275ac message='SSH connection accepted on supervisor Unix socket'
+loki-only: openshell-supervisor time=1796451660900 Device Config State Change   uid=bf3d91c0-2012-49e1-b043-b772d4ca2121 message='Policy DNS mapped example.com resolved=104.20.23.154,172.66.147.243 synthetic=19'
+loki-only: openshell-supervisor time=1796451660931 Network Activity Allowed example.com:443 uid=634bec6f-9962-4787-b5f7-401b225c1b76 message='CONNECT_L7 allowed example.com:443'
+loki-only: openshell-supervisor time=1796451661372 Detection Finding Blocked  uid=f46b4894-1939-4d0f-ace8-36c4f78a45e1 message='HTTP request authority mismatch; request denied'
+loki-only: openshell-supervisor time=1796451661372 HTTP Activity Blocked example.com:443 uid=58856c7c-f567-4101-93e0-41fabe10fd77 message='HTTP request authority does not match authorized tunnel endpoint example.com:443'
+loki-only: openshell-supervisor time=1796451661383 Base Event   uid=ad4f6b23-58df-45e6-9695-84a70bd012e4 message='ssh relay closed (channel_id=41404dd0-3284-41fe-8bac-7e05fc6a8ca2, target=unix:/'
+loki-only: openshell-supervisor time=1796451662517 Base Event   uid=431b295e-d65c-4106-a0de-f8d27daaee74 message='ssh relay open (channel_id=7ef17ee1-df57-4d2e-baca-3314a279ea78, target=unix:/ru'
+loki-only: openshell-supervisor time=1796451662517 SSH Activity Allowed  uid=5438637a-dfda-431b-8a6f-503851e1b834 message='SSH connection accepted on supervisor Unix socket'
+loki-only: openshell-supervisor time=1796451662542 Device Config State Change   uid=b790dec7-0186-4b50-9e02-6fb145b0960c message='Policy DNS mapped example.com resolved=104.20.23.154,172.66.147.243 synthetic=19'
+loki-only: openshell-supervisor time=1796451662586 Network Activity Allowed example.com:443 uid=6dbba239-3a67-4d17-99a8-f3a07bb38e02 message='CONNECT_L7 allowed example.com:443'
+loki-only: openshell-supervisor time=1796451662596 Base Event   uid=43ed445b-3808-4060-a60b-edf175e22af5 message='ssh relay closed (channel_id=7ef17ee1-df57-4d2e-baca-3314a279ea78, target=unix:/'
+loki-only: openshell-supervisor time=1796451666826 Base Event   uid=d7a02870-1856-4537-a4a8-e5a2b65fba31 message='ssh relay open (channel_id=feb9bc69-bb9a-4dd8-85c3-cbe59fba7fbc, target=unix:/ru'
+loki-only: openshell-supervisor time=1796451666826 SSH Activity Allowed  uid=c1e01f1b-ad8b-40c3-9aa1-1aefd5f63676 message='SSH connection accepted on supervisor Unix socket'
+loki-only: openshell-supervisor time=1796451666888 Device Config State Change   uid=7b43cb14-b5a7-437c-a990-3b8a69edc86e message='Policy DNS mapped example.org resolved=104.20.26.136,172.66.157.237 synthetic=19'
+loki-only: openshell-supervisor time=1796451666935 Network Activity Allowed example.org:443 uid=c19f09cb-eec3-4b71-af32-69ba306633f0 message='CONNECT allowed example.org:443'
+loki-only: openshell-supervisor time=1796451667380 Base Event   uid=5071e14b-b9eb-41ae-9efc-25db865d2131 message='ssh relay closed (channel_id=feb9bc69-bb9a-4dd8-85c3-cbe59fba7fbc, target=unix:/'
+loki-only: openshell-supervisor time=1796451667424 Base Event   uid=f0de7b83-51a1-42a8-b030-85c7140251e2 message='ssh relay open (channel_id=2ee83732-4e00-463f-b3ff-fcf9655571bf, target=unix:/ru'
+loki-only: openshell-supervisor time=1796451667424 SSH Activity Allowed  uid=982d37f0-fc72-461f-8370-657885ba7c7a message='SSH connection accepted on supervisor Unix socket'
+loki-only: openshell-supervisor time=1796451667444 Device Config State Change   uid=b35f2c80-4c4e-45e4-940c-d64f2db1eb40 message='Policy DNS mapped example.org resolved=104.20.26.136,172.66.157.237 synthetic=19'

@@ -47,11 +47,11 @@ EBPF_MARK          := /usr/bin/true openshell-ebpf-mark
 # Render diagrams, then copy SVGs to the deck's public/ so slides can use /diagrams/<name>.svg.
 # Screenshots (diagrams/*.png, e.g. the Grafana dashboard) and screen recordings
 # (diagrams/*.mp4) are copied as they are.
+# As in diagrams/steps, a diagram that sets its own layout-engine (e.g. tala) keeps it.
 .PHONY: diagrams/render
 diagrams/render: diagrams/steps
 diagrams/render: ## Render diagrams/*.d2 to SVG + PDF and copy the SVGs into the slide deck
 	mkdir -p $(DIAGRAM_OUT) "$(SLIDES_DIR)/public/diagrams"
-	# As in diagrams/steps, a diagram that sets its own layout-engine (e.g. tala) keeps it.
 	set -e; for src in $(DIAGRAM_SRC); do \
 		name=$$(basename $$src .d2); \
 		if grep -q 'layout-engine:' $$src; then layout=""; else layout="--layout $(LAYOUT)"; fi; \
@@ -111,6 +111,19 @@ slides/test: ## Smoke-test the built deck in Chromium: every slide renders, no e
 slides/export: diagrams/render
 slides/export: ## Export the slide deck to PDF
 	npm --prefix $(SLIDES_DIR) run export
+
+.PHONY: slides/export-sharp
+slides/export-sharp: diagrams/render
+slides/export-sharp: ## Export the deck to a PDF of 3x images (sharp in every viewer; no links or selectable text)
+	rm -rf $(SLIDES_DIR)/.export-png
+	npm --prefix $(SLIDES_DIR) run export -- --format png --scale 3 --output .export-png
+	cd $(SLIDES_DIR) && node scripts/png-to-pdf.mjs .export-png slides-export-sharp.pdf
+	rm -rf $(SLIDES_DIR)/.export-png
+
+.PHONY: slides/export-pptx
+slides/export-pptx: diagrams/render
+slides/export-pptx: ## Export the slide deck to PowerPoint: slides as 3x images, speaker notes included (CLICKS=0: one slide per page, no click steps)
+	npm --prefix $(SLIDES_DIR) run export -- --format pptx --scale 3 $(if $(filter 0,$(CLICKS)),--with-clicks=false)
 
 # --- Tools -------------------------------------------------------------------
 .PHONY: d2/install
@@ -339,6 +352,15 @@ lint/python: ## Lint and format-check all Python with ruff, then pylint (make op
 install: d2/install openshell/install
 install: # Install dependencies
 
+
+.PHONY: paper
+paper: ## Build the course paper (paper/paper.pdf) with latexmk; needs a TeX Live with acmart
+	cd paper && latexmk -pdf -interaction=nonstopmode -halt-on-error paper.tex
+	@pdfinfo paper/paper.pdf | grep -E "Pages|Page size"
+
+.PHONY: paper/clean
+paper/clean: ## Remove the paper's LaTeX build files (keeps paper.pdf)
+	cd paper && latexmk -c paper.tex
 
 .PHONY: clean
 clean: diagrams/clean

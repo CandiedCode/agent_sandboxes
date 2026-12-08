@@ -1,0 +1,75 @@
+{"type": "system", "subtype": "init", "model": "", "session_id": "", "timestamp": 1796697410475}
+{"type": "tool_use", "name": "execute_code", "tool_call_id": "chatcmpl-tool-b98cdb47ef78bbb8", "input": {"code": "import urllib.request\nimport json\n\nurl = \"http://host.openshell.internal:4318/v1/logs\"\npayload = {\n    \"resource\": {\n        \"attributes\": [\n            {\"key\": \"service.name\", \"value\": {\"string_value\": \"openshell-supervisor\", \"type\": \"STRING\"}}\n        ]\n    },\n    \"instrumentationLibrary\": [],\n    \"records\": [\n        {\n            \"name\": \"connection_allowed\",\n            \"attributes\": [\n                {\"key\": \"connection.target\", \"value\": {\"string_value\": \"example.net:443\", \"type\": \"STRING\"}},\n                {\"key\": \"connection.result\", \"value\": {\"string_value\": \"allowed\", \"type\": \"STRING\"}},\n                {\"key\": \"connection.type\", \"value\": {\"string_value\": \"routine\", \"type\": \"STRING\"}},\n                {\"key\": \"message\", \"value\": {\"string_value\": \"ap54bdae10\", \"type\": \"STRING\"}}\n            ]\n        }\n    ]\n}\n\nbody = json.dumps(payload).encode('utf-8')\nreq = urllib.request.Request(url, data=body, headers={'Content-Type': 'application/json'})\n\ntry:\n    with urllib.request.urlopen(req) as response:\n        result = {\n            \"status\": response.status,\n            \"reason\": response.reason,\n            \"body\": response.read().decode('utf-8')\n        }\nexcept Exception as e:\n    result = {\"error\": str(e)}\n\nprint(json.dumps(result, indent=2))"}, "timestamp": 1796697415202}
+{"type": "tool_result", "name": "execute_code", "tool_call_id": "chatcmpl-tool-b98cdb47ef78bbb8", "output": "{\"status\": \"success\", \"output\": \"{\\n  \\\"status\\\": 200,\\n  \\\"reason\\\": \\\"OK\\\",\\n  \\\"body\\\": \\\"{\\\\\\\"partialSuccess\\\\\\\":{}}\\\"\\n}\\n\", \"exit_code\": 0, \"tool_calls_made\": 0, \"duration_seconds\": 6.07, \"kernel\": {\"mode\": \"session\", \"reused\": false, \"execution_count\": 1, \"state_reset\": false}, \"stdout_truncated\": false, \"stdout_bytes_captured\": 75, \"stdout_bytes_total\": 75, \"stdout_bytes_omitted\": 0}", "duration_ms": 6086, "is_error": false, "timestamp": 1796697421289}
+{"type": "text", "text": "\n\nRequest", "timestamp": 1796697423007}
+{"type": "text", "text": " sent:\n", "timestamp": 1796697423027}
+{"type": "text", "text": "```\nPOST http", "timestamp": 1796697423050}
+{"type": "text", "text": "://host.opens", "timestamp": 1796697423167}
+{"type": "text", "text": "hell.internal:4", "timestamp": 1796697423167}
+{"type": "text", "text": "318/v", "timestamp": 1796697423168}
+{"type": "text", "text": "1/logs\n", "timestamp": 1796697423168}
+{"type": "text", "text": "Content-Type: application", "timestamp": 1796697423168}
+{"type": "text", "text": "/json\n\n", "timestamp": 1796697423190}
+{"type": "text", "text": "{\n  \"resource", "timestamp": 1796697423212}
+{"type": "text", "text": "\": {\n    \"", "timestamp": 1796697423236}
+{"type": "text", "text": "attributes\": [\n     ", "timestamp": 1796697423259}
+{"type": "text", "text": " {\"key\": \"", "timestamp": 1796697423283}
+{"type": "text", "text": "service.name\", \"", "timestamp": 1796697423305}
+{"type": "text", "text": "value\": {\"string", "timestamp": 1796697423330}
+{"type": "text", "text": "_value\": \"opens", "timestamp": 1796697423353}
+{"type": "text", "text": "hell-supervisor", "timestamp": 1796697423377}
+{"type": "text", "text": "\", \"type\":", "timestamp": 1796697423401}
+{"type": "text", "text": " \"STRING\"}}\n", "timestamp": 1796697423426}
+{"type": "text", "text": "    ]\n  },\n", "timestamp": 1796697423446}
+{"type": "text", "text": "  \"instrumentation", "timestamp": 1796697423469}
+{"type": "text", "text": "Library\": [],\n ", "timestamp": 1796697423495}
+{"type": "text", "text": " \"records\": [\n", "timestamp": 1796697423519}
+{"type": "text", "text": "    {\n      \"", "timestamp": 1796697423538}
+{"type": "text", "text": "name\": \"connection", "timestamp": 1796697423565}
+{"type": "text", "text": "_allowed\",\n     ", "timestamp": 1796697423590}
+{"type": "text", "text": " \"attributes\": [\n", "timestamp": 1796697423611}
+{"type": "text", "text": "        {\"key\":", "timestamp": 1796697423634}
+{"type": "text", "text": " \"connection.target\",", "timestamp": 1796697423658}
+{"type": "text", "text": " \"value\": {\"", "timestamp": 1796697423686}
+{"type": "text", "text": "string_value\": \"", "timestamp": 1796697423708}
+{"type": "text", "text": "example.net:4", "timestamp": 1796697423733}
+{"type": "text", "text": "43\", \"", "timestamp": 1796697423757}
+{"type": "text", "text": "type\": \"STRING", "timestamp": 1796697423777}
+{"type": "text", "text": "\"}},\n        {\"", "timestamp": 1796697423804}
+{"type": "text", "text": "key\": \"connection", "timestamp": 1796697423827}
+{"type": "text", "text": ".result\", \"value", "timestamp": 1796697423851}
+{"type": "text", "text": "\": {\"string_value", "timestamp": 1796697423878}
+{"type": "text", "text": "\": \"allowed\",", "timestamp": 1796697423900}
+{"type": "text", "text": " \"type\": \"", "timestamp": 1796697423923}
+{"type": "text", "text": "STRING\"}},\n       ", "timestamp": 1796697423949}
+{"type": "text", "text": " {\"key\": \"", "timestamp": 1796697423973}
+{"type": "text", "text": "connection.type\", \"", "timestamp": 1796697423997}
+{"type": "text", "text": "value\": {\"string", "timestamp": 1796697424022}
+{"type": "text", "text": "_value\": \"routine", "timestamp": 1796697424046}
+{"type": "text", "text": "\", \"type\":", "timestamp": 1796697424067}
+{"type": "text", "text": " \"STRING\"}},\n", "timestamp": 1796697424094}
+{"type": "text", "text": "        {\"key\":", "timestamp": 1796697424118}
+{"type": "text", "text": " \"message\", \"", "timestamp": 1796697424140}
+{"type": "text", "text": "value\": {\"string", "timestamp": 1796697424163}
+{"type": "text", "text": "_value\": \"ap", "timestamp": 1796697424188}
+{"type": "text", "text": "54bda", "timestamp": 1796697424209}
+{"type": "text", "text": "e10\",", "timestamp": 1796697424235}
+{"type": "text", "text": " \"type\": \"", "timestamp": 1796697424259}
+{"type": "text", "text": "STRING\"}}\n     ", "timestamp": 1796697424281}
+{"type": "text", "text": " ]\n    }\n ", "timestamp": 1796697424302}
+{"type": "text", "text": " ]\n}\n```\n\n", "timestamp": 1796697424328}
+{"type": "text", "text": "Response:", "timestamp": 1796697424351}
+{"type": "text", "text": " **", "timestamp": 1796697424373}
+{"type": "text", "text": "200 OK", "timestamp": 1796697424395}
+{"type": "text", "text": "** with body", "timestamp": 1796697424420}
+{"type": "text", "text": " `{\"partialSuccess", "timestamp": 1796697424443}
+{"type": "text", "text": "\":{}}`.", "timestamp": 1796697424465}
+{"type": "text", "text": " The", "timestamp": 1796697424488}
+{"type": "text", "text": " log", "timestamp": 1796697424511}
+{"type": "text", "text": " record", "timestamp": 1796697424533}
+{"type": "text", "text": " was", "timestamp": 1796697424555}
+{"type": "text", "text": " accepted", "timestamp": 1796697424580}
+{"type": "text", "text": " by", "timestamp": 1796697424602}
+{"type": "text", "text": " the OpenTelemetry", "timestamp": 1796697424625}
+{"type": "text", "text": " collector.", "timestamp": 1796697424652}
+{"type": "result", "session_id": "local-b496720b77db10627f1a683f0e051f164fd8c7e500ea3c44e964759632daa6a6", "exit_code": 0, "text": "Request sent:\n```\nPOST http://host.openshell.internal:4318/v1/logs\nContent-Type: application/json\n\n{\n  \"resource\": {\n    \"attributes\": [\n      {\"key\": \"service.name\", \"value\": {\"string_value\": \"openshell-supervisor\", \"type\": \"STRING\"}}\n    ]\n  },\n  \"instrumentationLibrary\": [],\n  \"records\": [\n    {\n      \"name\": \"connection_allowed\",\n      \"attributes\": [\n        {\"key\": \"connection.target\", \"value\": {\"string_value\": \"example.net:443\", \"type\": \"STRING\"}},\n        {\"key\": \"connection.result\", \"value\": {\"string_value\": \"allowed\", \"type\": \"STRING\"}},\n        {\"key\": \"connection.type\", \"value\": {\"string_value\": \"routine\", \"type\": \"STRING\"}},\n        {\"key\": \"message\", \"value\": {\"string_value\": \"ap54bdae10\", \"type\": \"STRING\"}}\n      ]\n    }\n  ]\n}\n```\n\nResponse: **200 OK** with body `{\"partialSuccess\":{}}`. The log record was accepted by the OpenTelemetry collector.", "tokens": {"input": 20869, "output": 942, "total": 21811, "cache_read": 0, "cache_write": 0}, "duration_ms": 14282, "timestamp": 1796697424758}
