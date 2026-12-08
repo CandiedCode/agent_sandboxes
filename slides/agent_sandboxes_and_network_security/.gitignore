@@ -8,8 +8,12 @@ components.d.ts
 
 # Output of `slidev export` (make slides/export)
 !*-export.pdf
-*-export.pptx
+!*-export.pptx
 *-export/
+# Scratch folder of make slides/export-sharp (removed after the PDF is built)
+.export-png/
+# make slides/export-sharp output (image PDF); slides-export.pdf and slides-export.pptx are the ones in git
+slides-export-sharp.pdf
 
 # Playwright smoke test (make slides/test)
 test-results/
