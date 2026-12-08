@@ -112,6 +112,19 @@ slides/export: diagrams/render
 slides/export: ## Export the slide deck to PDF
 	npm --prefix $(SLIDES_DIR) run export
 
+.PHONY: slides/export-sharp
+slides/export-sharp: diagrams/render
+slides/export-sharp: ## Export the deck to a PDF of 3x images (sharp in every viewer; no links or selectable text)
+	rm -rf $(SLIDES_DIR)/.export-png
+	npm --prefix $(SLIDES_DIR) run export -- --format png --scale 3 --output .export-png
+	cd $(SLIDES_DIR) && node scripts/png-to-pdf.mjs .export-png slides-export-sharp.pdf
+	rm -rf $(SLIDES_DIR)/.export-png
+
+.PHONY: slides/export-pptx
+slides/export-pptx: diagrams/render
+slides/export-pptx: ## Export the slide deck to PowerPoint: slides as 3x images, speaker notes included (CLICKS=0: one slide per page, no click steps)
+	npm --prefix $(SLIDES_DIR) run export -- --format pptx --scale 3 $(if $(filter 0,$(CLICKS)),--with-clicks=false)
+
 # --- Tools -------------------------------------------------------------------
 .PHONY: d2/install
 d2/install: ## Install the d2 diagram CLI via its upstream install script

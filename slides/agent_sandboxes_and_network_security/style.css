@@ -49,7 +49,7 @@
   border-radius: 3px;
 }
 
-/* The two "Backup: all 20 gaps" slides share this compact table style, so both halves render
+/* The two "Backup: all 19 gaps" slides share this compact table style, so both halves render
  * at the same size. Without it Slidev shrinks the slide whose rows wrap more. The
  * Severity column doesn't wrap; the padding needs !important to beat the theme's table rule. */
 /* Same height and the same column widths on both slides, so the title and the columns line up. */

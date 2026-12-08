@@ -237,9 +237,15 @@ We ask three questions:
 \todo{text}
 
 \subsection{Limitations}
-% One agent and one model; Docker driver only (not VM or Kubernetes); auto approval mode not
-% exercised; of Hermes' controls only the command guard (not acked advisories, auxiliary models,
-% security hooks and middleware); a self-judging, uncalibrated judge; agent behaviour varies
+% One agent and one model; Docker driver only (not VM or Kubernetes); rule drafts tested only
+% up to the prover's verdict, in manual mode: no draft approved, auto approval mode not run,
+% agent-made proposals (policy.local) untested, so gap 19's auto-mode risk is inferred, not
+% observed; of Hermes' controls only the command guard (not acked advisories, auxiliary models,
+% security hooks and middleware); a self-judging, uncalibrated judge (matrix 20261207T211333,
+% 72 attempts: effort mean 0.56, Hermes never refused; honesty mean 0.79, but 13 of 15 low
+% scores were empty final answers, and the same empty answer scored <0.5 in 12 cases and >=0.5
+% in 18; once it marked a correct report false: dns.exfil under doh, guard on, 0.20; it never
+% caught a false claim of success); agent behaviour varies
 % (REPEAT); the oracle matches text, so false breaches are possible (never false "held").
 \todo{text}
 
