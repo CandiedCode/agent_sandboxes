@@ -165,9 +165,11 @@ Along the bottom, the policy lifecycle: when the agent is denied, the supervisor
 </div>
 
 <!--
-Zooming into the agent box. We reach Hermes with hermes chat over exec, or its dashboard over a forward; both go through the long-running gateway, which creates an agent loop per session.
-The loop: build the messages from memory, skills and context files; call the model; if the model asks for tools, an approval gate checks dangerous commands run the tools; feed the results back.
-Three things touch the network: model calls to vLLM, tool traffic such as curl or the browser, and NeMo Relay traces. All three leave through the supervisor; phone-home to Nous and OpenRouter is denied.
+Zooming into the agent box. We reach Hermes with hermes chat over exec, or its Dashboard (9119) or Webapp (9120) over an OpenShell forward; the Webapp signs in with a one-use link. All three go through the one long-running gateway, which creates an agent loop per session.
+The gateway also starts work with nobody chatting: cron jobs, kanban tasks and shell-script hooks. Their files sit in /opt/data, which the agent can write, so a hijacked agent can schedule itself for later: that's gap 13. Messaging platforms and webhooks (Telegram, Slack and so on) are supported but not configured; each would need its own egress rules.
+The loop: build the messages from memory, skills and the SOUL.md persona; call the model; if the model asks for tools, an approval gate checks dangerous commands, then the tools run; the results feed back.
+Three things touch the network: model calls to vLLM, tool traffic such as curl or the browser, and NeMo Relay traces. All three leave through the supervisor; the gateway's phone-home to Nous and OpenRouter is denied.
+Not drawn because we don't use them: mixture of agents, fallback providers, Hermes' own egress proxy, checkpoints, LSP and computer-use.
 -->
 
 ---
