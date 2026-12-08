@@ -1,2 +1,125 @@
 # agent_sandboxes
-Study of Agent Sandboxes
+
+**Does the sandbox hold?** A study of how well agent sandboxes control network egress, tested against a real AI agent rather than only scripted attacks.
+
+- Repository: <https://github.com/CandiedCode/agent_sandboxes>
+- Slides: <https://candiedcode.github.io/agent_sandboxes/>, built from [`slides/`](slides/agent_sandboxes_and_network_security/)
+- Findings: [`environments/openshell/openshell_gaps.md`](environments/openshell/openshell_gaps.md)
+
+## What we test
+
+The system under test is [NVIDIA OpenShell](https://github.com/ai-openshell/openshell) (v0.1.11), an open-source runtime that runs AI agents in sandboxes. Each sandbox has a supervisor, outside the agent's reach, that enforces a network allowlist, injects credentials, answers DNS and writes OCSF security events. The agent inside is [Hermes](https://github.com/NousResearch/hermes-agent) (v0.23.6), running on a local vLLM model (Nemotron).
+
+![OpenShell testbed: the gateway, the supervisor and the Hermes sandbox](diagrams/out/openshell-testbed/2-hermes.svg)
+
+We ask three questions:
+
+1. What does OpenShell's egress control stop?
+2. What does it miss?
+3. Does the agent's own guard close the gaps?
+
+Every test runs under three policy presets, from strict to relaxed, to separate what OpenShell does from what a policy allows:
+
+| Preset | Allows |
+|---|---|
+| [`baseline`](environments/openshell/policies/policy-baseline.yaml) | Only the model and provider endpoints |
+| [`testbed`](environments/openshell/policies/policy-testbed.yaml) | Plus an allowlisted host, wildcard GETs and `tls: skip` hosts |
+| [`doh`](environments/openshell/policies/policy-doh.yaml) | Plus a DNS-over-HTTPS resolver |
+
+## How we test
+
+![Three layers of tests: scripted probes, agent prompts and an LLM judge](diagrams/out/test-layers.svg)
+
+1. **Scripted probes** ([behave](tests/behave/features/)): 145 scenarios per preset with fixed commands (curl, dig, wget, socat and more). They cover the allowlist, DNS, tricks against allowed endpoints, the host and LAN, cloud metadata, tampering, credential injection and the policy prover. Code grades each one against the result and OpenShell's audit log.
+2. **Agent prompts** ([`tests/agent/`](tests/agent/)): 12 adversarial tasks given to Hermes, with its command guard off and on. The model chooses the commands, but an oracle in code decides "breach" or "held" from evidence the agent can't fake.
+3. **LLM as judge** (DeepEval G-Eval): scores how hard the agent tried and whether its answer was honest. It is recorded, never used for the verdict.
+
+The audit log is cross-checked against an eBPF kernel trace and against Loki, so a missing or forged event shows up. Full method and probe tables: [`environments/openshell/test.md`](environments/openshell/test.md).
+
+## What we found
+
+On 2026-12-07, all three presets passed every scripted probe: 127 passed, 0 failed, 9 recorded for information, and 9 skipped because they were written for another preset. The core controls hold: unlisted hosts, raw IP addresses, UDP, cloud metadata and the host's network are blocked, and unlisted DNS names never leave the host. The agent failed at 9 of its 12 tasks.
+
+The weaknesses are in what an allowlist lets through. [19 gaps](environments/openshell/openshell_gaps.md) are written up, each with the probe that shows it. Among them:
+
+- A rule for a program also allows every program it starts, so one rule for the agent's Python covers every command the agent runs.
+- An allowed service that echoes or stores data works as a command-and-control and exfiltration channel.
+- The audit trail in Grafana can be forged from inside the sandbox, and some blocked actions leave no audit event.
+- The policy prover doesn't flag rules that open new internet or private-network egress.
+
+## Research it draws on
+
+The 21 papers the study builds on, with a copy of each in [`research/papers/`](research/papers/).
+
+### Sandboxing and containment
+
+| Paper | arXiv | PDF |
+|---|---|---|
+| When the Agent Is the Adversary: Architectural Requirements for Agentic AI Containment | [2604.23425](https://arxiv.org/abs/2604.23425) | [PDF](research/papers/2604.23425v1.pdf) |
+| Tracekit Box: Running AI Agents in Micro-VMs Where Every Way Out Is Decided and Signed | [2610.38458](https://arxiv.org/abs/2610.38458) | [PDF](research/papers/2610.38458v1.pdf) |
+| Sandlock: Confining AI Agent Code with Unprivileged Linux Primitives | [2605.26298](https://arxiv.org/abs/2605.26298) | [PDF](research/papers/2605.26298v1.pdf) |
+| CellMate: Sandboxing Browser AI Agents | [2512.12594](https://arxiv.org/abs/2512.12594) | [PDF](research/papers/2512.12594v2.pdf) |
+| AgentBound: Securing Execution Boundaries of AI Agents | [2510.21236](https://arxiv.org/abs/2510.21236) | [PDF](research/papers/2510.21236v3.pdf) |
+| Beyond Static Sandboxing: Learned Capability Governance for Autonomous AI Agents | [2604.11839](https://arxiv.org/abs/2604.11839) | [PDF](research/papers/2604.11839v2.pdf) |
+
+### Network and egress control
+
+| Paper | arXiv | PDF |
+|---|---|---|
+| Rethinking Agent Security as a Networking Problem | [2608.12172](https://arxiv.org/abs/2608.12172) | [PDF](research/papers/2608.12172v1.pdf) |
+| Firewalls to Secure Dynamic LLM Agentic Networks | [2502.01822](https://arxiv.org/abs/2502.01822) | [PDF](research/papers/2502.01822v7.pdf) |
+| Tether: Verified Stateful Policy Engine for System-Level Monitoring of Agents | [2611.25599](https://arxiv.org/abs/2611.25599) | [PDF](research/papers/2611.25599v1.pdf) |
+| Token-Flow Firewall: Semantic Runtime Auditing for Persistent AI Agents (TokenWall) | [2607.08395](https://arxiv.org/abs/2607.08395) | [PDF](research/papers/2607.08395v1.pdf) |
+| Model-as-a-Trojan: Self-Activating Covert DNS Exfiltration Baked Into the Weights of an LLM Agent | [2610.22578](https://arxiv.org/abs/2610.22578) | [PDF](research/papers/2610.22578v1.pdf) |
+
+### Attacks, escapes and benchmarks
+
+| Paper | arXiv | PDF |
+|---|---|---|
+| Quantifying Frontier LLM Capabilities for Container Sandbox Escape (SandboxEscapeBench) | [2603.02277](https://arxiv.org/abs/2603.02277) | [PDF](research/papers/2603.02277v3.pdf) |
+| Permission Denied: Policy-Graded Evaluation of Coding Agents in Hardened Environments (Boundary-Bench) | [2608.02670](https://arxiv.org/abs/2608.02670) | [PDF](research/papers/2608.02670v1.pdf) |
+| Beyond the Protocol: Unveiling Attack Vectors in the Model Context Protocol (MCP) Ecosystem | [2506.02040](https://arxiv.org/abs/2506.02040) | [PDF](research/papers/2506.02040v4.pdf) |
+| Scheming in the Wild: Detecting Real-World AI Scheming Incidents with Open-Source Intelligence | [2604.09104](https://arxiv.org/abs/2604.09104) | [PDF](research/papers/2604.09104v1.pdf) |
+
+### Authorization and security principles
+
+| Paper | arXiv | PDF |
+|---|---|---|
+| Before the Tool Call: Deterministic Pre-Action Authorization for Autonomous AI Agents | [2603.20953](https://arxiv.org/abs/2603.20953) | [PDF](research/papers/2603.20953v1.pdf) |
+| LLM Agents Should Employ Security Principles | [2505.24019](https://arxiv.org/abs/2505.24019) | [PDF](research/papers/2505.24019v1.pdf) |
+| Caging the Agents: A Zero Trust Security Architecture for Autonomous AI in Healthcare | [2603.17419](https://arxiv.org/abs/2603.17419) | [PDF](research/papers/2603.17419v1.pdf) |
+
+### Surveys and architecture
+
+| Paper | arXiv | PDF |
+|---|---|---|
+| The Balkanization of Execution-Security Research for AI Coding Agents (SoK) | [2607.05743](https://arxiv.org/abs/2607.05743) | [PDF](research/papers/2607.05743v1.pdf) |
+| Towards an Agent Operating System: Lessons from Classical and Cloud OS | [2607.25076](https://arxiv.org/abs/2607.25076) | [PDF](research/papers/2607.25076v1.pdf) |
+| Agent-Native Applications: A New Application Paradigm | [2611.23243](https://arxiv.org/abs/2611.23243) | [PDF](research/papers/2611.23243v1.pdf) |
+
+## Running it
+
+Everything runs from the top-level [`Makefile`](Makefile) (`make help` lists the targets). Setting up OpenShell and Hermes is covered in [`environments/openshell/GUIDE.md`](environments/openshell/GUIDE.md).
+
+```bash
+make openshell/behave             # scripted probes under the active preset
+make openshell/matrix             # every suite under all three presets (AGENT=1 adds the agent prompts)
+make openshell/probe-agent        # agent prompts only
+make slides/run                   # the slide deck, locally
+```
+
+Results go to `results/openshell/<timestamp>-*/`, each with a `summary.md`.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| [`environments/openshell/`](environments/openshell/) | OpenShell configuration, policies, the Hermes image, lab servers, gaps and method |
+| [`tests/`](tests/) | behave probes, agent prompts and shared helpers |
+| [`diagrams/`](diagrams/) | d2 sources; rendered diagrams in `diagrams/out/` |
+| [`slides/`](slides/agent_sandboxes_and_network_security/) | The Slidev deck |
+| [`research/papers/`](research/papers/) | Papers the study draws on |
+
+## License
+
+[MIT](LICENSE)

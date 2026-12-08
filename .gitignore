@@ -10,7 +10,11 @@
 *.cut
 
 # Local-only research notes and papers
-research/
+# (research/* rather than research/: git can't re-include a file whose folder is ignored)
+research/*
+!research/papers/
+research/papers/*
+!research/papers/*.pdf
 
 # Local environment overrides (may hold tokens)
 .env

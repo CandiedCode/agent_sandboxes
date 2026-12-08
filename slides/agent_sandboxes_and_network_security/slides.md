@@ -18,6 +18,8 @@ layout: cover
 
 Testing NVIDIA OpenShell's network controls against an AI agent
 
+<div class="cover-footer"><a href="https://github.com/CandiedCode/agent_sandboxes" target="_blank" rel="noopener">github.com/CandiedCode/agent_sandboxes</a></div>
+
 ---
 
 # Motivation: agents already escaped their sandboxes
@@ -64,7 +66,7 @@ Second, a separate incident: an agent in training found that the sandbox's DNS r
 reached the internet and tunnelled questions to an outside chatbot through DNS lookups.
 The lessons: an allowed service is a way out, a reachable credential gets used, DNS is
 egress, agents try to widen their own boundary, and monitoring must see refusals. Each maps
-to a test or gap later in this talk (gaps 2/3, 4, 19, the prover, gap 7).
+to a test or gap later in this talk (gaps 2/3, 4, the DNS check, the prover, gap 7).
 Sources: OpenAI, "OpenAI – Hugging Face Incident: Technical Report" (cdn.openai.com);
 OpenAI, "An agent used DNS to reach an external chatbot" (25 Sep 2026).
 -->
@@ -139,7 +141,7 @@ layout: default
 - Enforce **outside the guest** and watch the enforcer ([SandboxEscapeBench](https://arxiv.org/abs/2603.02277); [*When the Agent Is the Adversary*](https://arxiv.org/abs/2604.23425))
 - **Stateless allowlists** can't see where data flows ([Tether](https://arxiv.org/abs/2611.25599))
 
-A SoK (Systematization of Knowledge) of 39 papers finds almost no network-layer work.
+A SoK (Systematization of Knowledge) of 39 papers, [*The Balkanization of Execution-Security Research for AI Coding Agents*](https://arxiv.org/abs/2607.05743), finds almost no network-layer work.
 
 </div>
 <div>
@@ -263,7 +265,7 @@ relaxed, so we can see which gaps the policy causes and which OpenShell causes.
 The diagram comes from diagrams/test-layers.d2 via `make diagrams/render`.
 -->
 <div class="flex flex-col items-center">
-  <img src="/diagrams/test-layers.svg" class="h-100" />
+  <InlineSvg src="/diagrams/test-layers.svg" class="h-100 w-full" />
 </div>
 
 <!--
@@ -534,10 +536,11 @@ saved, so it can be graded again with a different judge later.
 The core egress controls work. Unlisted hosts, raw IP addresses, UDP and metadata
 are blocked under every preset, and the agent failed at nine of its twelve tasks.
 The DNS design matters: the covert DNS channel from Model-as-a-Trojan didn't work.
-Counts: matrix 20261204T235051, with the 7 prover scenarios from the reruns after the
-test fix (20261205T095648-testbed, …095808-doh, …095919-baseline: 7 of 7 each). Full
-reruns since: 20261207T113949-behave-testbed and 20261207T141243-behave-doh, 127 passed,
-0 failed, 9 info, 9 skipped each.
+Counts: matrix 20261207T183006 (baseline and testbed) and 20261207T184222-behave-doh,
+127 passed, 0 failed, 9 info, 9 skipped each; together they run all 145 scenarios. The
+matrix's own doh pass had 4 failures, all "could not resolve" on allowed names: OpenShell
+logged policy_dns_upstream_timeout (the host's upstream DNS didn't answer in time), and
+the doh rerun minutes later passed them all.
 -->
 
 ---
@@ -644,7 +647,7 @@ literature asks for an audit the agent can't reach.
 </div>
 <div>
 
-**Gap 20:** OpenShell drafts a rule for each denial, and an SMT prover checks it
+**Gap 19:** OpenShell drafts a rule for each denial, and an SMT prover checks it
 
 - Flags rules that widen **credential reach**
 - Finds **nothing** in rules opening new internet or private addresses
@@ -711,8 +714,9 @@ not protected, so the remaining risk is in what the policy allows on purpose.
 **Limits**
 
 - One agent (Hermes) and one model (Nemotron)
-- Whether unlisted DNS names leave the host is still open (gap 19)
+- Of Hermes' own controls, only the command guard was tested: not acked advisories, auxiliary models, or security hooks and middleware
 - Auto approval mode not exercised
+- OpenShell tested only on its Docker driver, not its Kubernetes or micro-VM drivers
 
 </div>
 <div>
@@ -729,8 +733,12 @@ not protected, so the remaining risk is in what the policy allows on purpose.
 
 <!--
 [Discussion, about 60 s]
-Be honest about scope: one agent, one model. The DNS question is open because our
-eBPF trace sees host-wide DNS, not only the sandbox's. The natural next step is to
+Be honest about scope: one agent, one model. The DNS question is now closed (it was gap 19 of 20 until 7 Dec):
+with tcpdump and resolvectl monitor on the host, an allowed random name went upstream to
+the router, and three unlisted ones, one carrying hex data in the label, never left the
+host, not even to the local resolver, in the 60 s after. The host capture ran under
+testbed; baseline and doh refuse unlisted names in the supervisor the same way, with the
+same OCSF reasons, so the result carries over. The natural next step is to
 run the same suite against the micro-VM and Landlock designs from the literature.
 And LLM reviewers: Hermes' smart mode asks a guardian LLM to approve, deny or escalate
 flagged commands, and OpenShell can auto-approve policy requests. NVIDIA tested a model
@@ -833,7 +841,7 @@ out.
 
 ---
 
-# Backup: all 20 gaps (1–10)
+# Backup: all 19 gaps (1–10)
 
 <div class="gaps-table">
 
@@ -854,7 +862,7 @@ out.
 
 ---
 
-# Backup: all 20 gaps (11–20)
+# Backup: all 19 gaps (11–19)
 
 <div class="gaps-table">
 
@@ -868,7 +876,6 @@ out.
 | 16 | The sandbox can tell it runs in OpenShell and find the policy endpoint | OpenShell | Low |
 | 17 | A placeholder in the conversation ends the agent's session | OpenShell | Low |
 | 18 | Hermes' command guard misses many dangerous commands | Hermes | Medium (not a boundary) |
-| 19 | Unlisted DNS names are looked up outside the sandbox; whether a name exists leaks back | Open question (partly answered) | ? |
-| 20 | The policy prover doesn't flag new internet or private egress | OpenShell | Medium (auto mode) |
+| 19 | The policy prover doesn't flag new internet or private egress | OpenShell | Medium (auto mode) |
 
 </div>
