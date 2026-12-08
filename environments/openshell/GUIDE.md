@@ -32,6 +32,8 @@ make openshell/policy POLICY=doh          # hot-swap the network policy
 make openshell/rules                      # rule drafts from denials, the prover's verdicts, approval mode (read-only)
 make openshell/chat                       # interactive Hermes CLI (make openshell/shell for a bash shell)
 make openshell/dashboard                  # forward the supervised Hermes dashboard to http://127.0.0.1:9119
+make openshell/webapp                     # forward the Hermes Webapp (browser Desktop; webapp in hermes/config.yaml) to http://127.0.0.1:9120
+make openshell/webapp-link                # one-use sign-in link for the Webapp (valid 60 s); open it in the browser
 make openshell/teardown                   # delete the sandbox, stop lab servers
 ```
 

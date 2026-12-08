@@ -140,11 +140,24 @@ make openshell/eval AGENT_RUN=results/…  # grade a saved agent run again, e.g.
 
 Grafana runs at <http://127.0.0.1:3000>, with the **OpenShell security (OCSF)** dashboard. `make openshell/teardown` deletes the sandbox and stops the lab servers.
 
+### Talking to Hermes in a browser
+
+The Hermes **Webapp** (the browser version of Hermes Desktop) runs inside the sandbox, so everything you ask it goes through OpenShell's policy, like the tests do. It's turned on by the `webapp:` block in [`hermes/config.yaml`](environments/openshell/hermes/config.yaml).
+
+```bash
+make openshell/webapp        # forward the Webapp to http://127.0.0.1:9120; leave it running
+make openshell/webapp-link   # in a second terminal: print a one-use sign-in link
+```
+
+Open the printed link (`http://127.0.0.1:9120/webapp/launch#ticket=…`) within 60 seconds. Each link works once, and the browser stays signed in after that. Use `127.0.0.1` rather than `localhost`: the browser treats them as different sites, so a session on one doesn't carry over to the other. To sign every browser out, run `hermes webapp --sign-out` in the sandbox (`make openshell/shell`).
+
+
 ### Slides and paper
 
 ```bash
 make slides/run       # the deck in a browser
 make slides/export    # PDF (slides-export.pdf); slides/export-pptx for PowerPoint
+make slides/run DECK=slides-short.md   # the short version (22 slides); DECK= also works for slides/export*
 make paper            # paper/paper.pdf (needs TeX Live with acmart)
 ```
 

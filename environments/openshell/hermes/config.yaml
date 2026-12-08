@@ -19,3 +19,10 @@ model:
   provider: "custom"
   base_url: "http://host.openshell.internal:8000/v1"
   api_key: "${VLLM_API_KEY}"
+
+# Webapp: the browser version of Hermes Desktop, served by the gateway on its own listener.
+# Off by default; on here so it can be opened on the host with `make openshell/webapp`
+webapp:
+  enabled: true
+  host: 127.0.0.1
+  port: 9120

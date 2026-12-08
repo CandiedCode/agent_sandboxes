@@ -36,9 +36,9 @@ def main() -> None:
     # Tool backends -> supervisor: one straight line through the waypoint.
     svg = merge(
         svg,
-        ["M 802 595 L 836.5 595"],
-        "M 842.481701 597.013594 L 876.740257 643.570093",
-        "M 802 595 L 874.5 595",
+        ["M 802 730 L 836.5 730"],
+        "M 842.362471 727.903891 L 877.002564 674.61144",
+        "M 802 730 L 874.5 730",
     )
     path.write_text(svg, encoding="utf-8")
 

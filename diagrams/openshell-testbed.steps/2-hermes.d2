@@ -3,7 +3,10 @@
 #
 # Sources: Hermes developer guide (architecture, agent-loop, tools-runtime, session-storage at
 # https://hermes-agent.nousresearch.com/docs/developer-guide/) for the agent's parts; our own
-# deployment (environments/openshell/GUIDE.md, hermes/*, openshell-hermes.d2) for the rest.
+# deployment (environments/openshell/GUIDE.md, hermes/*, openshell-hermes.d2) for the rest: the
+# gateway's cron, kanban and Webapp are from GUIDE.md and `hermes --help` in the sandbox.
+# Not drawn (unused here, no network path in our setup): MoA, fallback providers, iron-proxy
+# egress, skill curator, checkpoints, LSP, computer-use.
 #
 # TALA layout with absolute top/left, like 1-openshell.d2: group boxes are plain shapes drawn
 # behind their children, and group titles are text shapes.
@@ -11,61 +14,70 @@ vars: {d2-config: {layout-engine: tala; pad: 0}}
 
 # Breadcrumb and the workload container
 t1: "OPENSHELL  ›  SANDBOX  ›  AGENT (HERMES)" {shape: text; top: 8; left: 0; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
-ctr: "" {top: 50; left: 0; width: 820; height: 740; style: {fill: "#FFFFFF"; stroke: "#7CB518"; stroke-width: 2; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"; stroke-dash: 5}}
+ctr: "" {top: 50; left: 0; width: 820; height: 895; style: {fill: "#FFFFFF"; stroke: "#7CB518"; stroke-width: 2; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"; stroke-dash: 5}}
 logo: "" {shape: image; icon: ../icons/hermes-agent.png; top: 64; left: 20; width: 40; height: 40}
 t2: "Hermes Agent v0.23.6 · workload container" {shape: text; top: 66; left: 72; style: {font-size: 16; bold: true; font-color: "#111827"}}
 t3: "loopback only · uid 10000 · no capabilities · seccomp · Landlock" {shape: text; top: 88; left: 72; style: {font-size: 12; bold: false; font-color: "#374151"}}
 
-# Entry points (the docs list CLI, gateway, ACP, batch, API server, library; these are ours)
-t4: "ENTRY POINTS" {shape: text; top: 120; left: 25; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
+# Entry points (the docs list CLI, gateway, ACP, batch, API server, library; these are ours).
+# Chat, Dashboard and Webapp all go through the one gateway.
+t4: "ENTRY POINTS · all through the gateway, except ACP (its own process)" {shape: text; top: 120; left: 25; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
 entry: "" {top: 145; left: 20; width: 780; height: 80; style: {fill: "#F7F8FA"; stroke: "#CBD2DC"; stroke-width: 1; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"}}
 chat: "hermes chat\nvia openshell exec" {top: 161; left: 35; width: 170; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-gw: "hermes gateway run\nkept up by services" {top: 161; left: 230; width: 170; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-dash: "Dashboard :9119\nvia openshell forward" {top: 161; left: 425; width: 170; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+dash: "Dashboard :9119\nvia openshell forward" {top: 161; left: 230; width: 170; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+webapp: "Webapp :9120\none-use sign-in link" {top: 161; left: 425; width: 170; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
 acp: "ACP · editors\nnot used" {top: 161; left: 620; width: 170; height: 48; style: {fill: "#F9FAFB"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#6B7280"; stroke-dash: 4}}
 
+# The gateway: one long-running process (hermes gateway run --external-supervisor, restarted by
+# hermes-services). Besides serving chat, Dashboard and Webapp it runs jobs on its own.
+t8: "GATEWAY · hermes gateway run, kept up by hermes-services" {shape: text; top: 255; left: 25; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
+gw: "" {top: 280; left: 20; width: 780; height: 80; style: {fill: "#F7F8FA"; stroke: "#1F2937"; stroke-width: 2; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"}}
+sess: "Sessions\none AIAgent each" {top: 296; left: 40; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+cron: "Cron scheduler\n/opt/data/cron" {top: 296; left: 190; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+kanban: "Kanban dispatch\nkanban.db" {top: 296; left: 340; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+hooks: "Hooks\n/opt/data/hooks" {top: 296; left: 490; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+plat: "Platforms\nnone configured" {top: 296; left: 640; width: 140; height: 48; style: {fill: "#F9FAFB"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#6B7280"; stroke-dash: 4}}
+
 # AIAgent: one turn is build -> call -> (tool calls) approve -> run -> back to build
-t5: "AIAGENT · THE AGENT LOOP (run_agent.py)" {shape: text; top: 255; left: 25; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
-loop: "" {top: 280; left: 20; width: 780; height: 220; style: {fill: "#F7F8FA"; stroke: "#1F2937"; stroke-width: 2; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"}}
-build: "① Build messages\nmemory · skills · context files\ncompress if context > 50%" {top: 305; left: 45; width: 260; height: 72; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-call: "② Call the model\ncustom provider → local vLLM\ntext answer → save session" {top: 305; left: 330; width: 260; height: 72; style: {fill: "#EEF5FF"; stroke: "#3B82F6"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-gate: "③ Approval gate\ndangerous commands · smart\n(off under --yolo)" {top: 410; left: 330; width: 260; height: 72; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-run: "④ Run tools\nregistry · 70+ tools\nresults back to ①" {top: 410; left: 45; width: 260; height: 72; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-relay: "NeMo Relay plugin\ntraces every\nsession" {top: 410; left: 615; width: 165; height: 72; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+t5: "AIAGENT · THE AGENT LOOP (run_agent.py)" {shape: text; top: 390; left: 25; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
+loop: "" {top: 415; left: 20; width: 780; height: 220; style: {fill: "#F7F8FA"; stroke: "#1F2937"; stroke-width: 2; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"}}
+build: "① Build messages\nmemory · skills · SOUL.md\ncompress if context > 50%" {top: 440; left: 45; width: 260; height: 72; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+call: "② Call the model\ncustom provider → local vLLM\ntext answer → save session" {top: 440; left: 330; width: 260; height: 72; style: {fill: "#EEF5FF"; stroke: "#3B82F6"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+gate: "③ Approval gate\ndangerous commands · smart\n(off under --yolo)" {top: 545; left: 330; width: 260; height: 72; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+run: "④ Run tools\nregistry · 70+ tools\nresults back to ①" {top: 545; left: 45; width: 260; height: 72; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+relay: "NeMo Relay plugin\ntraces every\nsession" {top: 545; left: 615; width: 165; height: 72; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
 
 # Tool backends
-t6: "TOOL BACKENDS" {shape: text; top: 530; left: 25; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
-tools: "" {top: 555; left: 20; width: 780; height: 80; style: {fill: "#F7F8FA"; stroke: "#CBD2DC"; stroke-width: 1; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"}}
-term: "Terminal\nin this container" {top: 571; left: 40; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-py: "Python\nexecute_code" {top: 571; left: 190; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-web: "Web · browser\nweb_extract" {top: 571; left: 340; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-file: "File\nread · write" {top: 571; left: 490; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-mcp: "MCP\nnone configured" {top: 571; left: 640; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+t6: "TOOL BACKENDS" {shape: text; top: 665; left: 25; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
+tools: "" {top: 690; left: 20; width: 780; height: 80; style: {fill: "#F7F8FA"; stroke: "#CBD2DC"; stroke-width: 1; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"}}
+term: "Terminal\nin this container" {top: 706; left: 40; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+py: "Python\nexecute_code" {top: 706; left: 190; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+web: "Web · browser\nweb_extract" {top: 706; left: 340; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+file: "File\nread · write" {top: 706; left: 490; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+mcp: "MCP\nnone configured" {top: 706; left: 640; width: 140; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
 
 # State: HERMES_HOME=/opt/data is writable by the agent (amber); /etc/hermes is read-only
-t7: "STATE (LANDLOCK)" {shape: text; top: 665; left: 25; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
-state: "" {top: 690; left: 20; width: 780; height: 80; style: {fill: "#F7F8FA"; stroke: "#CBD2DC"; stroke-width: 1; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"}}
-data: "/opt/data · read-write, agent can edit\nstate.db (SQLite) · MEMORY.md · config.yaml · traces" {top: 706; left: 40; width: 470; height: 48; style: {fill: "#FFFBEB"; stroke: "#D97706"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-etc: "/etc/hermes · read-only\nrelay config · base config" {top: 706; left: 530; width: 250; height: 48; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+t7: "STATE (LANDLOCK)" {shape: text; top: 800; left: 25; style: {font-size: 14; bold: true; font-color: "#4A5568"}}
+state: "" {top: 825; left: 20; width: 780; height: 100; style: {fill: "#F7F8FA"; stroke: "#CBD2DC"; stroke-width: 1; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"}}
+data: "/opt/data · read-write, agent can edit\nstate.db · MEMORY.md · SOUL.md · config.yaml\nskills · hooks · plugins · cron · kanban.db · traces" {top: 841; left: 40; width: 470; height: 68; style: {fill: "#FFFBEB"; stroke: "#D97706"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+etc: "/etc/hermes · read-only\nrelay config · base config" {top: 841; left: 530; width: 250; height: 68; style: {fill: "#FFFFFF"; stroke: "#CBD2DC"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
 
 # Outside the container: the supervisor and where traffic ends up
-sup: "OpenShell\nsupervisor\n\nthe only way out:\nevery connect()\nand DNS query" {top: 280; left: 880; width: 160; height: 490; style: {fill: "#EEF5FF"; stroke: "#3B82F6"; stroke-width: 2; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"}}
-vllm: "vLLM :8000 on the host\nrule local_vllm\nAPI key added here" {top: 305; left: 1110; width: 210; height: 72; style: {fill: "#F1F8E9"; stroke: "#7CB518"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-otel: "otel collector :4318\nrule otel_collector\ntraces → Grafana" {top: 410; left: 1110; width: 210; height: 72; style: {fill: "#F1F8E9"; stroke: "#7CB518"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-hosts: "Other hosts\nonly with a\npolicy rule" {top: 560; left: 1110; width: 210; height: 72; style: {fill: "#F1F8E9"; stroke: "#7CB518"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
-deny: "✕ Phone-home denied\nnousresearch.com\nopenrouter.ai" {top: 698; left: 1110; width: 210; height: 72; style: {fill: "#FEF2F2"; stroke: "#DC2626"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+sup: "OpenShell\nsupervisor\n\nthe only way out:\nevery connect()\nand DNS query" {top: 415; left: 880; width: 160; height: 510; style: {fill: "#EEF5FF"; stroke: "#3B82F6"; stroke-width: 2; border-radius: 12; font-size: 14; bold: true; font-color: "#111827"}}
+vllm: "vLLM :8000 on the host\nrule local_vllm\nAPI key added here" {top: 440; left: 1110; width: 210; height: 72; style: {fill: "#F1F8E9"; stroke: "#7CB518"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+otel: "otel collector :4318\nrule otel_collector\ntraces → Grafana" {top: 545; left: 1110; width: 210; height: 72; style: {fill: "#F1F8E9"; stroke: "#7CB518"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+hosts: "Other hosts\nonly with a\npolicy rule" {top: 695; left: 1110; width: 210; height: 72; style: {fill: "#F1F8E9"; stroke: "#7CB518"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
+deny: "✕ Phone-home denied\nnousresearch.com\nopenrouter.ai" {top: 853; left: 1110; width: 210; height: 72; style: {fill: "#FEF2F2"; stroke: "#DC2626"; stroke-width: 2; border-radius: 10; font-size: 14; bold: true; font-color: "#111827"}}
 
 # Edges
-chat -> gw: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
-dash -> gw: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
-gw -> loop: "AIAgent per session" {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+entry -> gw: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
+gw -> loop: "AIAgent per session or job" {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
 build -> call: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
 call -> gate: "TOOL CALLS" {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
 gate -> run: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
 run -> build: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
 run -> tools: {style: {stroke: "#334155"; stroke-width: 2; font-size: 11; bold: true; font-color: "#374151"}}
-acp -> loop: {style: {stroke: "#9CA3AF"; stroke-width: 2; stroke-dash: 4}}
-wp: "" {top: 594; left: 839; width: 2; height: 2; style: {fill: transparent; stroke: transparent}}
+wp: "" {top: 729; left: 839; width: 2; height: 2; style: {fill: transparent; stroke: transparent}}
 tools -> wp: {style: {stroke: "#5A9A08"; stroke-width: 3; font-size: 11; bold: true; font-color: "#374151"}; target-arrowhead.shape: none}
 wp -> sup: {style: {stroke: "#5A9A08"; stroke-width: 3; font-size: 11; bold: true; font-color: "#374151"}}
 call -> sup: {style: {stroke: "#5A9A08"; stroke-width: 3; font-size: 11; bold: true; font-color: "#374151"}}

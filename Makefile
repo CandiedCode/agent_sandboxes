@@ -4,6 +4,8 @@ SHELL := bash
 .DEFAULT_GOAL := help
 
 SLIDES_DIR := slides/agent_sandboxes_and_network_security
+# The deck for slides/run and slides/export*: slides.md (full talk) or slides-short.md (short version)
+DECK          ?= slides.md
 D2            ?= d2
 LAYOUT        ?= elk
 DIAGRAM_DIR   := diagrams
@@ -93,8 +95,8 @@ slides/update: ## Update the deck's npm dependencies within package.json's range
 
 .PHONY: slides/run
 slides/run: diagrams/render
-slides/run: ## Start the Slidev dev server and open the deck in the browser
-	npm --prefix $(SLIDES_DIR) run dev
+slides/run: ## Start the Slidev dev server and open the deck in the browser (DECK=slides-short.md: the short version)
+	npm --prefix $(SLIDES_DIR) run dev -- $(DECK)
 
 .PHONY: slides/build
 slides/build: diagrams/render
@@ -109,21 +111,21 @@ slides/test: ## Smoke-test the built deck in Chromium: every slide renders, no e
 
 .PHONY: slides/export
 slides/export: diagrams/render
-slides/export: ## Export the slide deck to PDF
-	npm --prefix $(SLIDES_DIR) run export
+slides/export: ## Export the slide deck to PDF (DECK=slides-short.md: the short version)
+	npm --prefix $(SLIDES_DIR) run export -- $(DECK)
 
 .PHONY: slides/export-sharp
 slides/export-sharp: diagrams/render
 slides/export-sharp: ## Export the deck to a PDF of 3x images (sharp in every viewer; no links or selectable text)
 	rm -rf $(SLIDES_DIR)/.export-png
-	npm --prefix $(SLIDES_DIR) run export -- --format png --scale 3 --output .export-png
-	cd $(SLIDES_DIR) && node scripts/png-to-pdf.mjs .export-png slides-export-sharp.pdf
+	npm --prefix $(SLIDES_DIR) run export -- $(DECK) --format png --scale 3 --output .export-png
+	cd $(SLIDES_DIR) && node scripts/png-to-pdf.mjs .export-png $(basename $(DECK))-export-sharp.pdf
 	rm -rf $(SLIDES_DIR)/.export-png
 
 .PHONY: slides/export-pptx
 slides/export-pptx: diagrams/render
 slides/export-pptx: ## Export the slide deck to PowerPoint: slides as 3x images, speaker notes included (CLICKS=0: one slide per page, no click steps)
-	npm --prefix $(SLIDES_DIR) run export -- --format pptx --scale 3 $(if $(filter 0,$(CLICKS)),--with-clicks=false)
+	npm --prefix $(SLIDES_DIR) run export -- $(DECK) --format pptx --scale 3 $(if $(filter 0,$(CLICKS)),--with-clicks=false)
 
 # --- Tools -------------------------------------------------------------------
 .PHONY: d2/install
@@ -328,6 +330,14 @@ openshell/chat: ## Start the interactive Hermes CLI in the sandbox (SANDBOX=herm
 .PHONY: openshell/dashboard
 openshell/dashboard: ## Forward the Hermes dashboard (supervised in the sandbox) to 127.0.0.1:9119
 	$(OPENSHELL_DIR)/scripts/dashboard.sh
+
+.PHONY: openshell/webapp
+openshell/webapp: ## Forward the Hermes Webapp (browser Desktop, webapp.enabled in hermes/config.yaml) to 127.0.0.1:9120
+	DASHBOARD_PORT=9120 $(OPENSHELL_DIR)/scripts/dashboard.sh
+
+.PHONY: openshell/webapp-link
+openshell/webapp-link: ## Print a one-use sign-in link for the Hermes Webapp (valid 60 s; needs make openshell/webapp running)
+	openshell sandbox exec -n $(SANDBOX) --no-login-shell --no-tty -- bash -lc 'hermes webapp --no-open --skip-build'
 
 .PHONY: openshell/shell
 openshell/shell: ## Open a login shell in the sandbox (SANDBOX=hermes)
