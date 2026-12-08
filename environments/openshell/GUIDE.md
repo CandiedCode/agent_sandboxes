@@ -35,7 +35,7 @@ make openshell/dashboard                  # forward the supervised Hermes dashbo
 make openshell/teardown                   # delete the sandbox, stop lab servers
 ```
 
-A full probe run takes under 10 seconds. Agent probes take minutes, because each one is a full Hermes session.
+A full probe run takes about 4 minutes. Agent prompts take about 20 minutes per run of 12, because each one is a full Hermes session.
 
 ## How it fits together
 
