@@ -6,7 +6,7 @@
     "build": "slidev build",
     "dev": "slidev --open",
     "export": "slidev export",
-    "test": "playwright test"
+    "test": "node node_modules/@playwright/test/cli.js test"
   },
   "dependencies": {
     "@slidev/cli": "^53.2.0",

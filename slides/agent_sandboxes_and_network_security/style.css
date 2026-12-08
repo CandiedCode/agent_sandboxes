@@ -178,3 +178,20 @@
 #app .slidev-layout tr {
   border: none !important;
 }
+
+/* Title slide footer: the repo link, bottom left, in the kicker's mono type. */
+#app .slidev-layout.cover .cover-footer {
+  position: absolute;
+  left: 3.5rem;
+  bottom: 1.75rem;
+  font: 600 0.8rem/1 'JetBrains Mono', ui-monospace, monospace;
+  letter-spacing: 0.05em;
+}
+#app .slidev-layout.cover .cover-footer a {
+  color: #6f6f6f;
+  border-bottom: none;
+  text-decoration: none;
+}
+#app .slidev-layout.cover .cover-footer a:hover {
+  color: #e5341c;
+}
