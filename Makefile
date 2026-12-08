@@ -340,6 +340,15 @@ install: d2/install openshell/install
 install: # Install dependencies
 
 
+.PHONY: paper
+paper: ## Build the course paper (paper/paper.pdf) with latexmk; needs a TeX Live with acmart
+	cd paper && latexmk -pdf -interaction=nonstopmode -halt-on-error paper.tex
+	@pdfinfo paper/paper.pdf | grep -E "Pages|Page size"
+
+.PHONY: paper/clean
+paper/clean: ## Remove the paper's LaTeX build files (keeps paper.pdf)
+	cd paper && latexmk -c paper.tex
+
 .PHONY: clean
 clean: diagrams/clean
 clean: ## Remove all generated files (rendered diagrams, copied SVGs, slide build output)

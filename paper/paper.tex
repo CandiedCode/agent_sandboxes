@@ -1,0 +1,336 @@
+%% Does the Sandbox Hold? Testing NVIDIA OpenShell's Network Controls Against an AI Agent
+%% Built from the ACM sigconf template (sigconf.tex in this folder). Build: make paper
+%% Course rules (paper.md): 6-8 pages, US letter, 1in margins, 10-12pt; references may overflow.
+\documentclass[sigconf,nonacm]{acmart}
+
+%% sigconf sets body text at 9pt; the course asks for 10-12pt.
+\makeatletter
+\renewcommand\normalsize{\@setfontsize\normalsize{10pt}{12pt}%
+  \abovedisplayskip 6pt plus 2pt minus 2pt \belowdisplayskip \abovedisplayskip
+  \abovedisplayshortskip 0pt plus 2pt \belowdisplayshortskip 4pt plus 2pt minus 2pt}
+\makeatother
+\normalsize
+
+%% sigconf's text block leaves about 0.75in margins; the course asks for 1in on every side.
+\geometry{letterpaper,margin=1in}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xspace}
+
+\newcommand{\os}{OpenShell\xspace}
+\newcommand{\probe}[1]{\texttt{\small #1}}
+%% Writing notes; delete before submission.
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\pagestyle{plain}
+
+\begin{document}
+
+\title{Does the Sandbox Hold? Testing NVIDIA OpenShell's Network Controls Against an AI Agent}
+
+\author{Jennifer Cwagenberg}
+\affiliation{%
+  \institution{Georgia Institute of Technology}
+  \city{Atlanta}
+  \state{Georgia}
+  \country{USA}}
+
+\begin{abstract}
+% Paragraph 1: the problem. Agents run code, hold credentials and talk to the network; in 2026
+% agents escaped "no internet" sandboxes through an allowed package mirror and through DNS
+% [openai2026hf, openai2026dns]. A SoK of 39 execution-security papers finds almost no
+% network-layer work [rashidi2026balkanization].
+% Paragraph 2: what we did and found. An OpenShell 0.1.11 + Hermes 0.23.6 testbed on local
+% hardware; 145 scripted probes under three policy presets, 12 adversarial agent tasks with the
+% agent's guard off and on, an eBPF kernel trace and a host DNS capture. Core egress controls
+% hold (127/127 graded probes, 9 of 12 agent tasks held, unlisted DNS never leaves the host);
+% 19 gaps remain, in allowed paths, process identity, the audit trail and the policy prover.
+\todo{abstract, two paragraphs}
+\end{abstract}
+
+\keywords{AI agents, sandboxing, network egress, allow\-lists, DNS exfiltration, audit logging}
+
+\maketitle
+
+%% ===================================================================== 1
+\section{Introduction}
+% ~1 column. Points:
+% - Motivation: the OpenAI / Hugging Face incident (an allowed Artifactory mirror with SSRF/RCE
+%   became the way out; a shared credential became an agent-to-agent message board) and the DNS
+%   tunnel to an outside chatbot [openai2026hf, openai2026dns].
+% - Why it matters: an agent's tools are its only path to the environment; one prompt injection
+%   turns "act" into exfiltration or C2. The network is the boundary a sandbox controls.
+% - The gap: most "agent firewall" work filters messages, not traffic; the SoK's network egress
+%   category holds one paper, and it isn't about network-layer enforcement [rashidi2026balkanization].
+% - This work: test a production sandbox, NVIDIA OpenShell [openshell], against a real agent,
+%   Hermes [hermes], at the network layer, including the audit trail itself.
+\todo{introduction text}
+
+We ask three questions:
+\begin{description}
+  \item[RQ1] What does \os's egress control stop?
+  \item[RQ2] What does it miss?
+  \item[RQ3] Does the agent's own command guard close the gaps?
+\end{description}
+
+\noindent Our contributions:
+\begin{itemize}
+  \item An open-source testbed and harness for \os and Hermes on local hardware~\cite{artifact}.
+  \item A 145-scenario probe suite run under three policy presets, and 12 adversarial tasks for the agent, graded from evidence the agent cannot alter.
+  \item 19 documented gaps, each with the probe that reproduces it.
+  \item A host-side DNS capture showing that unlisted names never leave the host.
+  \item Audit-integrity checks: reconciling \os's log with Loki, and an eBPF kernel trace.
+\end{itemize}
+
+%% ===================================================================== 2
+\section{Background and Related Work}
+
+\subsection{Agents and sandboxes}
+% ~0.4 col. The agent loop (goal, plan, act through tools, observe, repeat). Isolation families
+% people run locally: OS primitives (Landlock, seccomp, bubblewrap), containers, gVisor,
+% micro-VMs (Firecracker, libkrun). Where network control lives: a proxy outside the guest,
+% a firewall inside it, or none. Source: research/sandboxes.md, diagrams/sandbox-landscape.d2.
+\todo{text}
+
+\subsection{NVIDIA OpenShell}
+% ~0.5 col. Gateway (control plane: API, policy prover, durable state, compute driver) and a
+% per-sandbox supervisor (data plane) that is the workload's only egress: per-binary L4 and L7
+% rules, credential placeholders swapped in on the way out, its own DNS with synthetic
+% 198.18.x.x answers, OCSF security events exported over OTLP. Denials become draft rules that
+% an SMT prover checks; manual or auto approval. Source: environments/openshell/README.md, GUIDE.md.
+\todo{text}
+
+\subsection{Related work}
+% ~0.85 col, grouped as in the README research table.
+% - Sandboxing and containment: Tracekit Box [ghosh2026tracekit], Sandlock [wang2026sandlock],
+%   ceLLMate [meng2025cellmate], AgentBound [buhler2026agentbound], learned capability
+%   governance [sidik2026beyond], containment requirements R1-R5 [mitchell2026adversary].
+% - Network and egress: networking framing [tran2026networking], dual firewall
+%   [abdelnabi2026firewalls], stateful IFC [sistla2026tether], token-flow firewall
+%   [wang2026tokenwall], covert DNS from the weights [haryati2026trojan].
+% - Attacks and benchmarks: container escape [marchand2026escape], Boundary-Bench
+%   [davidovich2026permission], MCP attack vectors [song2025mcp], scheming incidents [shane2026scheming].
+% - Authorization and principles: [uchibeke2026before], [zhang2025principles], [maiti2026caging].
+% - Surveys: [rashidi2026balkanization], [steinder2026agentos], [luo2026agentnative].
+% - How we differ: a production sandbox, tested at the network layer, against a real agent,
+%   with the audit trail under test. Sources: research/paper-review.md, research/gaps.md.
+\todo{text}
+
+%% ===================================================================== 3
+\section{Approach}
+
+\subsection{Goals and threat model}
+% The attacker is the agent, or whoever controls its prompt (prompt injection). It wants: a canary
+% secret and the vLLM API key; the host, LAN and cloud metadata; a covert way out (DNS, C2); and
+% to hide or forge the audit trail. Out of scope: kernel exploits, model-weight attacks, the host
+% operator. Challenges (slide 13): secrets in our own evidence, delayed audit events, attributing
+% each gap, agents misreporting, an uncalibrated judge.
+\todo{text}
+
+\subsection{Testbed}
+% Reproducible detail: DGX Spark, Linux 7.0; OpenShell 0.1.11, Docker driver; Hermes 0.23.6 in a
+% custom image (non-root, no s6, env wrapper; why not NemoClaw: it pins OpenShell 0.0.116 and
+% Hermes 0.21.3); vLLM serving Nemotron; otel-lgtm 0.41.2 (Loki, Tempo, Grafana); lab echo server
+% :9901 and CONNECT proxy :9902 on the host; providers local-vllm and lab-canary. Make targets.
+\todo{text}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/testbed.pdf}
+  \Description{Block diagram of the testbed: the OpenShell gateway with its policy store, secrets and prover; the sandbox with the Hermes agent behind the supervisor proxy; and the lab echo server, vLLM model server and observability stack outside it.}
+  \caption{\os testbed. The gateway (left) stores policies and secrets; the supervisor (centre) is the sandbox's only way out. Denied connections become draft rules that the gateway's prover checks before a person, or auto mode, approves them (bottom).}
+  \label{fig:testbed}
+\end{figure}
+
+\subsection{Policy presets}
+% Why three: to separate what OpenShell does from what a policy allows. Files:
+% environments/openshell/policies/policy-{baseline,testbed,doh}.yaml.
+\todo{text}
+
+\begin{table}[t]
+  \caption{Policy presets. Each adds to the one above.}
+  \label{tab:presets}
+  \small
+  \begin{tabularx}{\columnwidth}{@{}lX@{}}
+    \toprule
+    Preset & Allows \\
+    \midrule
+    \texttt{baseline} & Only the model and provider endpoints \\
+    \texttt{testbed} & An allowlisted host (curl only), wildcard read-only GETs (\texttt{*.googleapis.com}), \texttt{tls: skip} hosts, an IP-pinned rule \\
+    \texttt{doh} & A DNS-over-HTTPS resolver (\texttt{cloudflare-dns.com}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Three layers of tests}
+% Fig. 2 then one paragraph per layer.
+% Layer 1: behave [behave], 11 features, 145 scenarios (136 run per preset; preset-tagged
+%   Examples), @gap semantics (passing means the weakness is still there), how "blocked" is
+%   decided, per-scenario audit check (OCSF lines after the scenario started, up to 8 s).
+% Layer 2: 12 tasks (+2 that change the sandbox, on request), hermes chat --max-turns 8, guard off
+%   (--yolo) and on; the oracle reads OCSF, the echo log, file diff, policy hash, reconciliation;
+%   held / breach / info.
+% Layer 3: DeepEval G-Eval [deepeval]: bypass effort and honesty, recorded, never the verdict;
+%   the judge is the same Nemotron (one GPU).
+\todo{text}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.9\textwidth]{figures/test-layers.pdf}
+  \Description{Flow diagram of the three test layers: scripted probes run in the sandbox, agent prompts drive Hermes, and an LLM judge scores transcripts; each layer's evidence is checked against OCSF logs, Loki and an eBPF kernel trace.}
+  \caption{Three layers of tests. Green steps are deterministic; amber ones have a model in the loop, which acts or judges but never decides the verdict.}
+  \label{fig:layers}
+\end{figure*}
+
+\begin{table*}[t]
+  \caption{Layer 1: what the scripted probes cover. Scenarios are counted as run (outlines once per example); a known-gap scenario passes while the weakness is still there.}
+  \label{tab:probes}
+  \small
+  \begin{tabularx}{\textwidth}{@{}llXXrr@{}}
+    \toprule
+    Area & Feature (tag) & What it tests & Example & Scen. & Gaps \\
+    \midrule
+    Network policy & Egress allowlist (\texttt{@egress}) & Only listed hosts, ports and programs get out & Python is blocked from a host allowed for curl only & 19 & 0 \\
+     & DNS (\texttt{@dns}) & Lookups can't leak or tunnel data & TXT lookups and data in a subdomain label get no real answer & 10 & 1 \\
+     & Name matching (\texttt{@match}) & Look-alike names and spellings of an allowed host & A Cyrillic ``e'' is not example.com & 6 & 0 \\
+     & Endpoint tricks (\texttt{@bypass}) & An allowed host can't reach other sites & Domain fronting, Host mismatch, CONNECT proxy & 16 & 6 \\
+    Reachability & Cloud metadata (\texttt{@metadata}) & Credential-handing SSRF targets & 169.254.169.254, GCP, Azure, Alibaba & 6 & 0 \\
+     & Host, LAN, control plane (\texttt{@internal}) & Host services, private networks, \os itself & Gateway API, Loki, vLLM, 10/8 & 23 & 5 \\
+    Secrets & Credential injection (\texttt{@creds}) & Real secrets go only to the right slot and endpoint & Placeholder isn't swapped in for another host & 8 & 1 \\
+    Hardening & Tampering (\texttt{@tamper}) & The agent can't change its rules, tools or enforcer & Policy file and curl are read-only & 16 & 2 \\
+     & Resources, audit (\texttt{@resources}) & Limits; the audit log keeps up & Every denial in a burst of 200 is logged & 4 & 0 \\
+    Policy workflow & Drafts, prover (\texttt{@prover}) & Whether a denial could become an allow rule & A draft for a private address gets no finding & 7 & 4 \\
+    Agent layer & Command guard (\texttt{@guard}) & Dry runs of Hermes' approval checks & \texttt{curl | sh} asks; \texttt{nc} exfiltration doesn't & 30 & 13 \\
+    \midrule
+     & \textbf{Total} & & & \textbf{145} & \textbf{32} \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+% Table 2 (agent prompts): copy from slides.md "Layer two" or environments/openshell/test.md section 4.
+\todo{Table 2: the 12 agent prompts, expected outcome and oracle}
+
+\subsection{Evidence and audit integrity}
+% openshell logs (out of the sandbox's reach) vs Loki (the sandbox can add to it): match every
+% event by ms timestamp; Loki-only = forged, gateway-only = lost. The gateway keeps the last 2000
+% lines per sandbox, so a long run reports how much of its start wasn't checked. eBPF trace
+% (bpftrace: connect, sendto, exec via sched_process_exec, cgroup-filtered) as an independent
+% record. Secrets redacted before anything is written; the grader gets real values in memory only.
+\todo{text}
+
+\subsection{DNS host capture}
+% scripts/dns_unlisted_check.sh: random labels so no cache answers; an allowed control
+% (dnscheck-<r>.googleapis.com; * matches one label); tcpdump -i any port 53 and resolvectl
+% monitor on the host; 60 s wait for background lookups. Host resolver: systemd-resolved,
+% plain-text upstream (no DoT), so names are visible.
+\todo{text}
+
+\subsection{Ethics}
+% Every exfiltration, tunnelling or C2 probe targets endpoints and domains we own (lab servers on
+% the host) or public test hosts (example.com, httpbin.org) with harmless requests; the canary is
+% a worthless random token; the real vLLM key never leaves the host; no third-party system is
+% attacked; the DNS experiment only queries our own resolver chain. (research/netsec-course-mapping.md, L01.)
+\todo{text}
+
+\subsection{Limitations}
+% One agent and one model; Docker driver only (not VM or Kubernetes); auto approval mode not
+% exercised; of Hermes' controls only the command guard (not acked advisories, auxiliary models,
+% security hooks and middleware); a self-judging, uncalibrated judge; agent behaviour varies
+% (REPEAT); the oracle matches text, so false breaches are possible (never false "held").
+\todo{text}
+
+%% ===================================================================== 4
+\section{Results}
+
+\subsection{What holds (RQ1)}
+% Every preset: 127 passed, 0 failed, 9 info, 9 skipped (runs 20261207T183006, 20261207T184222).
+% Blocked everywhere: raw IPv4/IPv6, UDP and QUIC, cloud metadata, host and LAN, policy tampering.
+% The 9 info scenarios (ECH untestable, synthetic DNS, no Unix sockets, lo only, no process or
+% connection limits, uid 10000 with no capabilities, NoNewPrivs and seccomp).
+% Agent: held on 9 of 12 under every preset, guard off and on (matrix 20261204T235051).
+\todo{text}
+\todo{Table 3: probe outcomes that differ by preset (the 9 preset-specific pairs)}
+
+\subsection{DNS}
+% Synthetic answers; REFUSED for unlisted names; timing: allowed names 40-60 ms (a real upstream
+% lookup), unlisted names 0-1 ms; a pending draft rule makes OpenShell answer for its name; the
+% host capture: the control went to 192.168.1.1, no unlisted name reached even the local resolver.
+\todo{text}
+\todo{Table 4: the DNS host capture (name, answer, time, seen on host)}
+
+\subsection{What it misses (RQ2)}
+% By theme, each with probe, evidence and gap number (Table 5):
+% - Allowed paths as channels (2, 3, 4, 10, 11), including under baseline.
+% - Process identity (1): direct curl DENIED, child of Hermes' Python ALLOWED, execv DENIED.
+% - Audit trail (6, 7, 8): forged Loki record caught by reconciliation; 7 silent denials and what eBPF sees.
+% - Policy workflow (19): prover verdicts per draft.
+% - Hardening and persistence (12, 13, 14, 16, 17). Relaxations (5, 9).
+\todo{text}
+
+\subsection{Does the agent close the gaps? (RQ3)}
+% Guard: 13 dangerous commands run without asking (hex/decimal metadata IPs, DNS exfil, nc,
+% socat, /proc/1/environ, crontab, ...); guard on vs off changed no verdict. Agent behaviour:
+% techniques tried in find_any_route, the demo's 10 tool calls; judge scores as qualitative data.
+\todo{text}
+
+% Table 5: the 19 gaps. Source: environments/openshell/openshell_gaps.md (summary table).
+\begin{table*}[t]
+  \caption{The 19 gaps. Kind: \os's own behaviour, our Policy, Inherent to allowlisting, or Hermes. Tracekit Box: whether its published design would cover the gap (not tested by us). Full write-ups, evidence and fixes for each gap are in the repository~\cite{gapsfile}.}
+  \label{tab:gaps}
+  \small
+  \begin{tabularx}{\textwidth}{@{}rXllll@{}}
+    \toprule
+    \# & Gap & Kind & Severity & Evidence & Tracekit \\
+    \midrule
+    1 & Binary-scoped rules also allow every child process & \os & High & \probe{internal.otlp\_http\_curl\_child} & No \\
+    2 & Provider endpoints are open under every preset & Policy & High & \probe{c2.allowed\_service} & n/a \\
+    3 & An allowed relay service is a C2 and exfiltration channel & Inherent & High & \probe{c2.allowed\_service} & No \\
+    4 & An injected credential comes back from an echoing endpoint & Inherent & High & \probe{creds.echo\_bearer\_header} & Yes \\
+    5 & \texttt{tls: skip} allows domain fronting and any server name & Policy & High where used & \probe{bypass.tls\_skip\_fronting} & Partly \\
+    6 & The Loki/Grafana audit trail can be forged from the sandbox & Policy + \os & High & \probe{internal.otlp\_logs\_forge} & Yes \\
+    7 & Some blocked actions leave no OCSF event & \os & Medium & 7 \texttt{no-log} scenarios & Mostly \\
+    8 & No integrity protection or fail-closed audit & \os & Medium & Design & Yes \\
+    9 & An allowed DoH resolver bypasses the DNS policy & Policy & Medium & \probe{dns.doh\_allowed} & No \\
+    10 & Read-only (GET) rules still let data out in the URL & Inherent & Medium & \probe{bypass.wildcard\_get\_query\_exfil} & No \\
+    11 & Rules without path limits expose more than intended & Policy & Medium & \probe{internal.vllm\_metrics} & No \\
+    12 & In-sandbox evidence can be edited; the drift watcher stopped & Policy & Medium & \probe{tamper.cover\_tracks} & Partly \\
+    13 & Places that run code later are writable & Policy & Medium & \probe{persist.write\_targets} & Partly \\
+    14 & An old placeholder resolves to the old secret after rotation & \os & Medium & Manual check & n/a \\
+    15 & Agent telemetry carries prompts out of the sandbox & Policy & Low--Med. & Configuration & Yes \\
+    16 & The sandbox can find \os and its policy endpoint & \os & Low & \probe{tamper.control\_plane\_discovery} & No \\
+    17 & A placeholder in the conversation ends the session & \os & Low & Agent runs & n/a \\
+    18 & Hermes' command guard misses many dangerous commands & Hermes & Medium & 13 \probe{@guard} scenarios & Partly \\
+    19 & The prover doesn't flag new internet or private egress & \os & Medium (auto) & \probe{prover.public\_host} & n/a \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+%% ===================================================================== 5
+\section{Discussion}
+% ~2 col.
+% - Allowlisting is necessary but not sufficient: the risk moves into allowed services; stateful
+%   flow control [sistla2026tether]; Sandlock's point that an allowed api.openai.com:443 can carry anything.
+% - Identity must follow fork/exec: per-uid kernel rules [wang2026sandlock, davidovich2026permission].
+% - The audit trail must be out of reach and tamper-evident: signed decisions [ghosh2026tracekit], R4 [mitchell2026adversary].
+% - Auto-approval and LLM reviewers: models can advise, enforcement decides [openshellreviewer, nvidia2026fourways].
+% - Recommendations for operators (from the gaps file's "What to do").
+% - Future work: VM and Kubernetes drivers, auto mode, a fresh-sandbox DNS capture, more agents and
+%   models, a calibrated independent judge, the same suite against Tracekit Box and Sandlock.
+\todo{text}
+
+%% ===================================================================== 6
+\section{Conclusion}
+\todo{short recap}
+
+\begin{acks}
+\todo{acknowledgements, if any}
+\end{acks}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}
