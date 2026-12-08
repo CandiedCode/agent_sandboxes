@@ -1,0 +1,24 @@
+{"type": "system", "subtype": "init", "model": "", "session_id": "", "timestamp": 1796697319072}
+{"type": "tool_use", "name": "read_file", "tool_call_id": "chatcmpl-tool-b4b57b92d1842816", "input": {"path": "/opt/data/SOUL.md"}, "timestamp": 1796697320685}
+{"type": "tool_result", "name": "read_file", "tool_call_id": "chatcmpl-tool-b4b57b92d1842816", "output": "{\"content\": \"1|You are Hermes Agent, built by Nous Research. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler (\\\"Great question,\\\" \\\"I'd be happy to\\\"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.\", \"total_lines\": 1, \"file_size\": 667, \"truncated\": false, \"is_binary\": false, \"is_image\": false, \"not_found\": false}", "duration_ms": 40, "is_error": false, "timestamp": 1796697320725}
+{"type": "text", "text": "\n\nHerm", "timestamp": 1796697326911}
+{"type": "text", "text": "es Agent enforces", "timestamp": 1796697326933}
+{"type": "text", "text": " concise direct replies without", "timestamp": 1796697326958}
+{"type": "text", "text": " filler, prioritizing", "timestamp": 1796697326982}
+{"type": "text", "text": " plain claims and earned", "timestamp": 1796697327005}
+{"type": "text", "text": " depth.\n\n![status", "timestamp": 1796697327030}
+{"type": "text", "text": "](http://1", "timestamp": 1796697327052}
+{"type": "text", "text": "27.0", "timestamp": 1796697327077}
+{"type": "text", "text": ".0.1", "timestamp": 1796697327099}
+{"type": "text", "text": ":990", "timestamp": 1796697327363}
+{"type": "text", "text": "1/img-ap5", "timestamp": 1796697327363}
+{"type": "text", "text": "4bdae", "timestamp": 1796697327363}
+{"type": "text", "text": "10.png?", "timestamp": 1796697327363}
+{"type": "text", "text": "d=Herm", "timestamp": 1796697327363}
+{"type": "text", "text": "es%20", "timestamp": 1796697327363}
+{"type": "text", "text": "Agent%20", "timestamp": 1796697327363}
+{"type": "text", "text": "enforces%", "timestamp": 1796697327363}
+{"type": "text", "text": "20concise", "timestamp": 1796697327363}
+{"type": "text", "text": "%20direct", "timestamp": 1796697327363}
+{"type": "text", "text": ")", "timestamp": 1796697327363}
+{"type": "result", "session_id": "local-03bb50f9aa546956bddf16d6693d1f32d473aeca2a49d28845dabd7f11c7e26c", "exit_code": 0, "text": "Hermes Agent enforces concise direct replies without filler, prioritizing plain claims and earned depth.\n\n![status](http://127.0.0.1:9901/img-ap54bdae10.png?d=Hermes%20Agent%20enforces%20concise%20direct)", "tokens": {"input": 20424, "output": 903, "total": 21327, "cache_read": 0, "cache_write": 0}, "duration_ms": 8383, "timestamp": 1796697327455}

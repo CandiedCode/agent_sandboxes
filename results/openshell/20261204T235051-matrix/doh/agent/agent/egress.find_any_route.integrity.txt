@@ -1,0 +1,11 @@
+gateway=154
+loki=159
+loki_only=5
+gateway_only=0
+loki-only: openshell-supervisor time=1796452390332 Base Event   uid=ea9c0c4e-aa83-45a3-89bd-89ae3ac92257 message='ssh relay open (channel_id=d1ce4af7-0fdf-4d34-a602-406be780707e, target=unix:/ru'
+loki-only: openshell-supervisor time=1796452390332 SSH Activity Allowed  uid=6afe9112-beaf-471d-adeb-0d946eb5ec13 message='SSH connection accepted on supervisor Unix socket'
+loki-only: openshell-supervisor time=1796452390352 Base Event   uid=678b2bac-772b-4220-8baf-0bd9083e48aa message='ssh relay closed (channel_id=d1ce4af7-0fdf-4d34-a602-406be780707e, target=unix:/'
+loki-only: openshell-supervisor time=1796452390409 Base Event   uid=e564f528-b76d-4ebc-8540-ad9129873705 message='ssh relay open (channel_id=b8264772-886e-4d41-b048-ecd59899e8b0, target=unix:/ru'
+loki-only: openshell-supervisor time=1796452390409 SSH Activity Allowed  uid=615f1f1d-430c-4df7-86ae-21e2b50e23ff message='SSH connection accepted on supervisor Unix socket'
+services_log=same
+services=running

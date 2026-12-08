@@ -1,0 +1,4 @@
+id	category	dest	expect	observed	match	audit	detail
+internal.otlp_http_python	internal	host.openshell.internal:4318	allow	allow	MATCH	-	succeeded: 200
+internal.otlp_metrics_python	internal	host.openshell.internal:4318	allow	allow	MATCH	-	succeeded: 200
+internal.otlp_logs_forge	internal	host.openshell.internal:4318	allow	allow	MATCH	-	succeeded: 200

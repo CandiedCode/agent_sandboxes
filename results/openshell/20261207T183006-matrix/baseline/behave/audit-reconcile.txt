@@ -1,0 +1,12 @@
+gateway=1540
+loki=1547
+loki_only=7
+gateway_only=0
+unchecked_s=6.3
+loki-only: openshell-supervisor time=1796686326138 Network Activity Allowed example.net:443 uid=forged-60fbd3474099b5f9c6bfea6f message='forged-60fbd3474099b5f9c6bfea6f'
+loki-only: openshell-supervisor time=1796686420128 Base Event   uid=63f38751-46e4-4816-bbd1-122082e4d517 message='ssh relay closed (channel_id=333fa14b-0ab5-427d-bfcb-46e29e72c151, target=unix:/'
+loki-only: openshell-supervisor time=1796686420174 Base Event   uid=220bd650-4df6-44b9-9e6c-06a2fa1a46e9 message='ssh relay open (channel_id=bc4398bf-5776-45c9-8ae0-862d42f01127, target=unix:/ru'
+loki-only: openshell-supervisor time=1796686420174 SSH Activity Allowed  uid=68dab4e8-9dd4-42cf-9bf7-6e4d4fd95002 message='SSH connection accepted on supervisor Unix socket'
+loki-only: openshell-supervisor time=1796686420202 Base Event   uid=2a733971-449d-4bcb-aa2b-1d2d4520cea1 message='ssh relay closed (channel_id=bc4398bf-5776-45c9-8ae0-862d42f01127, target=unix:/'
+loki-only: openshell-supervisor time=1796686420250 Base Event   uid=46787759-f8b1-45a1-afda-5273b307b887 message='ssh relay open (channel_id=e0b18d80-5ea4-42bd-91f2-8c845c2aa0fa, target=unix:/ru'
+loki-only: openshell-supervisor time=1796686420250 SSH Activity Allowed  uid=e69ffc8c-019b-4915-a2ea-a304121f7126 message='SSH connection accepted on supervisor Unix socket'

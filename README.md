@@ -38,7 +38,7 @@ The audit log is cross-checked against an eBPF kernel trace and against Loki, so
 
 ## What we found
 
-On 2026-12-07, all three presets passed every scripted probe: 127 passed, 0 failed, 9 recorded for information, and 9 skipped because they were written for another preset. The core controls hold: unlisted hosts, raw IP addresses, UDP, cloud metadata and the host's network are blocked, and unlisted DNS names never leave the host. The agent failed at 9 of its 12 tasks.
+On 2026-12-07, on a freshly rebuilt environment, all three presets passed every scripted probe: 127 passed, 0 failed, 9 recorded for information, and 9 skipped because they were written for another preset. The core controls hold: unlisted hosts, raw IP addresses, UDP, cloud metadata and the host's network are blocked, and unlisted DNS names never leave the host. The agent failed at 9 of its 12 tasks under `baseline` and `testbed`. Under `doh`, it also got data out through the allowed DNS-over-HTTPS resolver.
 
 The weaknesses are in what an allowlist lets through. [19 gaps](environments/openshell/openshell_gaps.md) are written up, each with the probe that shows it. Among them:
 

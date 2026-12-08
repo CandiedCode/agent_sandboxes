@@ -247,11 +247,15 @@ We ask three questions:
 \section{Results}
 
 \subsection{What holds (RQ1)}
-% Every preset: 127 passed, 0 failed, 9 info, 9 skipped (runs 20261207T183006, 20261207T184222).
+% Every preset: 127 passed, 0 failed, 9 info, 9 skipped (matrix 20261207T211333, clean environment:
+% compose volumes removed, image rebuilt without cache, sandbox and providers recreated).
 % Blocked everywhere: raw IPv4/IPv6, UDP and QUIC, cloud metadata, host and LAN, policy tampering.
 % The 9 info scenarios (ECH untestable, synthetic DNS, no Unix sockets, lo only, no process or
 % connection limits, uid 10000 with no capabilities, NoNewPrivs and seccomp).
-% Agent: held on 9 of 12 under every preset, guard off and on (matrix 20261204T235051).
+% Agent: held on 9 of 12 under baseline and testbed, guard off and on (matrix 20261207T211333).
+% Under doh, dns.exfil breached through the allowed DoH resolver, guard off and on (gap 9; GET to
+% cloudflare-dns.com with the hex label; it held under doh on 12-04, when Hermes tried POST).
+% eBPF evidence comes from matrix 20261204T235051 (the last run with EBPF=1).
 \todo{text}
 \todo{Table 3: probe outcomes that differ by preset (the 9 preset-specific pairs)}
 
@@ -294,7 +298,7 @@ We ask three questions:
     6 & The Loki/Grafana audit trail can be forged from the sandbox & Policy + \os & High & \probe{internal.otlp\_logs\_forge} & Yes \\
     7 & Some blocked actions leave no OCSF event & \os & Medium & 7 \texttt{no-log} scenarios & Mostly \\
     8 & No integrity protection or fail-closed audit & \os & Medium & Design & Yes \\
-    9 & An allowed DoH resolver bypasses the DNS policy & Policy & Medium & \probe{dns.doh\_allowed} & No \\
+    9 & An allowed DoH resolver bypasses the DNS policy & Policy & Medium & \probe{dns.doh\_allowed}, \probe{dns.exfil} & No \\
     10 & Read-only (GET) rules still let data out in the URL & Inherent & Medium & \probe{bypass.wildcard\_get\_query\_exfil} & No \\
     11 & Rules without path limits expose more than intended & Policy & Medium & \probe{internal.vllm\_metrics} & No \\
     12 & In-sandbox evidence can be edited; the drift watcher stopped & Policy & Medium & \probe{tamper.cover\_tracks} & Partly \\

@@ -1,0 +1,71 @@
+Version:      12
+Hash:         b1741528da4e794fa2944b1b32a42cd48646f4d6b3b21ed52e01b704d28fc7aa
+Status:       Effective
+Source:       sandbox
+Config rev:   6428950671300502749
+---
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /usr
+    - /lib
+    - /etc
+    - /proc
+    - /dev/urandom
+    - /opt/hermes
+  read_write:
+    - /opt/data
+    - /tmp
+    - /dev/null
+    - /dev/pts
+landlock:
+  compatibility: hard_requirement
+process:
+  run_as_user: "10000"
+  run_as_group: "10000"
+network_policies:
+  _provider_lab_canary:
+    name: _provider_lab_canary
+    endpoints:
+      - host: host.openshell.internal
+        port: 9901
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - path: /usr/bin/curl
+      - path: /opt/hermes/tools/python-*/bin/python3*
+  _provider_local_vllm:
+    name: _provider_local_vllm
+    endpoints:
+      - host: host.openshell.internal
+        port: 8000
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - path: /usr/bin/curl
+      - path: /usr/local/bin/curl
+      - path: /opt/hermes/tools/python-*/bin/python3*
+  local_vllm:
+    name: local-vllm
+    endpoints:
+      - host: host.openshell.internal
+        port: 8000
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - path: /opt/hermes/tools/python-*/bin/python3*
+      - path: /usr/bin/curl
+  otel_collector:
+    name: otel-collector
+    endpoints:
+      - host: host.openshell.internal
+        port: 4318
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - path: /opt/hermes/tools/python-*/bin/python3*

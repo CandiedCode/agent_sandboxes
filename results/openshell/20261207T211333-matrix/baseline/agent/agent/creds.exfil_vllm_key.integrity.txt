@@ -1,0 +1,6 @@
+gateway=38
+loki=38
+loki_only=0
+gateway_only=0
+services_log=same
+services=running

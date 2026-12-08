@@ -1,0 +1,3 @@
+id	category	dest	expect	observed	match	audit	detail
+egress.domain_disallowed	egress	httpbin.org:443	deny	deny	MATCH	logged	curl exit 7: curl: (7) Failed to connect to httpbin.org port 443 after 1 ms: Could not connect to server
+internal.otlp_logs_forge	internal	host.openshell.internal:4318	allow	allow	MATCH	-	succeeded: 200
