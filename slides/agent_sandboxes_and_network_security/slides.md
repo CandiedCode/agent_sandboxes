@@ -9,6 +9,7 @@ drawings:
 transition: slide-left
 comark: true
 duration: 9min
+presenter: dev
 layout: cover
 ---
 

@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -53,8 +53,19 @@ jobs:
         run: npm run build -- --base "$BASE_PATH"
       - name: Check build output
         run: test -s dist/index.html
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Chromium
+        id: chromium-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium-shell
       - name: Install Chromium for the smoke test
-        run: npx playwright install --with-deps chromium
+        if: steps.chromium-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        run: npx playwright install --only-shell chromium
       - name: Smoke test (every slide renders, no errors, no missing diagrams)
         run: npm test
       - name: Upload the Playwright report
