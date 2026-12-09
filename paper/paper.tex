@@ -87,7 +87,7 @@ traffic~\cite{abdelnabi2026firewalls}, although enforcement in the network is wh
 need~\cite{tran2026networking}. A systematization of 39 papers on agent execution security finds 
 one paper in its network-egress category, and that paper does not study network-layer 
 enforcement~\cite{rashidi2026balkanization}. Covert channels remain open: DNS still leaves sandboxes 
-described as having no network~\cite{haryati2026trojan}.
+that are described as having no network~\cite{haryati2026trojan}.
 
 We test NVIDIA \os~\cite{openshell}, a production agent sandbox that much of this work compares
 against. \os runs the agent in a container whose only way out is a supervisor outside the agent's
@@ -117,38 +117,146 @@ We ask three questions:
 %% ===================================================================== 2
 \section{Background and Related Work}
 
+\subsection{Related work}
+
+\paragraph{Where the enforcer sits.}
+Escape benchmarks show why enforcement must sit outside the agent's container: frontier models
+reliably break out of misconfigured containers, for example by reaching the host over the Docker
+bridge~\cite{marchand2026escape}, and a rule set inside the container goes with it. Three recent
+systems put the enforcer elsewhere. Tracekit Box runs each job in a Firecracker micro-VM with no
+network card, so the guest cannot send DNS or UDP at all. Its only exits are host-side ``doors''
+whose every decision a separate signer approves and records in an offline-verifiable
+log~\cite{ghosh2026tracekit}. Sandlock confines agent code without privileges, using Landlock and
+seccomp: egress is denied by default, including UDP, ICMP and raw sockets, names are resolved once
+and pinned, and HTTP method, host and path rules are applied at a proxy that also injects
+credentials~\cite{wang2026sandlock}. Tracekit Box relies on design, fuzzing and continuous-integration 
+checks and Sandlock on fixed allow/deny tables.
+
+\paragraph{What allowlists cannot see.}
+An allowlist decides who an agent may talk to, not what it says. Sandlock's authors make the point
+themselves: a model allowed to call \texttt{api.openai.com:443} can reach an attacker through the
+same address~\cite{wang2026sandlock}, and Tracekit Box states that it decides who, not
+what~\cite{ghosh2026tracekit}. Tether answers with stateful information-flow control over the
+effects of each command, inferred from system calls and verified in Lean~4: the same upload to
+\texttt{api.github.com} is allowed before a secret is copied into it and denied
+after~\cite{sistla2026tether}. With one policy it blocked all 344 in-scope attacks at a 2.3--5.0\%
+false-positive rate, though it reads HTTPS bodies only for emulated endpoints. Tether names \os as
+a stateless engine that cannot track such flows; our results show what that leaves open in
+practice via \os.
+
+\paragraph{Covert egress.}
+Model-as-a-Trojan shows that blocking egress while allowing name resolution ``blocks nothing that
+matters'': a backdoored model leaked a secret through ordinary DNS lookups from a sandbox
+whose only open service was a resolver, and an allowlisting resolver stopped the
+leak~\cite{haryati2026trojan}. We take the same stance: our verdicts come from evidence outside the 
+sandbox, and we check whether \os's resolver is the allowlisting kind with a capture on the host.
+
+\paragraph{Containment and audit.}
+A position paper written after the April 2026 frontier-model escape argues that containment must
+treat the agent itself as the adversary, and lists requirements: the enforcer, the audit system
+and an integrity monitor in privilege tiers above the agent, and an audit trail the agent can
+neither see nor write~\cite{mitchell2026adversary}. Of the systems above, only Tracekit Box
+implements a tamper-evident record~\cite{ghosh2026tracekit}. We test whether \os's audit trail
+meets this bar.
+
+\paragraph{How this work differs.}
+Much work on agent ``firewalls'' filters messages rather than
+traffic~\cite{abdelnabi2026firewalls,tran2026networking}, and a systematization of 39 papers finds
+almost none at the network layer~\cite{rashidi2026balkanization}. The systems above do enforce on
+packets and DNS, but none tests a production sandbox against a capable agent, or tests the audit
+trail itself. We run their kinds of probes, plus adversarial tasks for a real agent, against \os
+under three policies, and grade every result from evidence the agent cannot alter.
+
 \subsection{Agents and sandboxes}
-% ~0.4 col. The agent loop (goal, plan, act through tools, observe, repeat). Isolation families
-% people run locally: OS primitives (Landlock, seccomp, bubblewrap), containers, gVisor,
-% micro-VMs (Firecracker, libkrun). Where network control lives: a proxy outside the guest,
-% a firewall inside it, or none. Source: research/sandboxes.md, diagrams/sandbox-landscape.d2.
-\todo{text}
+An AI agent works in a loop: given a goal, the model plans a step, acts through a tool (a shell,
+a code interpreter, a browser), observes the result and repeats until it answers. An \emph{agent
+sandbox} is the execution boundary around that loop: it lets the agent run commands and generated
+code without the authority of the host, the network or the user's credentials. The network is
+often the weak link. A sandbox can isolate files and processes well and still allow any outbound
+connection, which leaves exfiltration, lateral movement to internal services and theft of cloud
+metadata credentials open.
+
+Sandboxes that run on a single machine differ on two independent axes
+(Table~\ref{tab:sandboxes}). The first is isolation: OS primitives such as namespaces, seccomp
+and Landlock share the host kernel, containers add images and resource limits, gVisor serves
+system calls from a user-space kernel, and micro-VMs run their own guest kernel. The second is
+whether the sandbox has built-in network control, such as a host or domain allowlist, usually
+enforced by a proxy outside the agent's reach. Without it, operators add their own, often a
+firewall script inside the guest that an agent with root or \texttt{NET\_ADMIN} can undo. Stronger 
+isolation does not bring network control with it: Firecracker, Kata and gVisor ship no allowlist, 
+while Bubblewrap and the Codex sandbox can only turn the network on or off.
+
+\begin{table}[t]
+  \caption{Locally run agent sandboxes, grouped by isolation, and whether each has built-in
+  network control (Net: Yes, or No for none or on/off only).
+  $\star$: the configuration we tested.}
+  \label{tab:sandboxes}
+  \small
+  \begin{tabularx}{\columnwidth}{@{}lc>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Sandbox & Net & Network control \\
+    \midrule
+    \multicolumn{3}{@{}l}{\emph{OS primitives (share the host kernel)}} \\
+    Bubblewrap~\cite{bubblewrap} & No & On or off \\
+    Anthropic srt~\cite{srt} & Yes & Domain allowlist in its own proxies \\
+    Codex CLI~\cite{codexcli} & No & Mostly on or off \\
+    Sandlock~\cite{wang2026sandlock} & Yes & Supervisor and proxy; no UDP, ICMP, raw sockets \\
+    \addlinespace
+    \multicolumn{3}{@{}l}{\emph{Containers (share the host kernel)}} \\
+    Dev Containers~\cite{devcontainers} & No & None built in; iptables script inside \\
+    \textbf{\os} $\star$~\cite{openshell} & Yes & Per-program rules in the supervisor's proxy \\
+    \addlinespace
+    \multicolumn{3}{@{}l}{\emph{User-space kernel}} \\
+    gVisor~\cite{gvisor} & No & No allowlist of its own \\
+    \addlinespace
+    \multicolumn{3}{@{}l}{\emph{Micro-VMs (own guest kernel)}} \\
+    Shuru~\cite{shuru} & Yes & Host allowlist, host-side proxy \\
+    microsandbox~\cite{microsandbox} & Yes & Host and port allowlist \\
+    Docker Sandboxes~\cite{dockersandboxes} & Yes & All HTTP(S) through a host proxy \\
+    Tracekit Box~\cite{ghosh2026tracekit} & Yes & No network card; signed vsock doors \\
+    Firecracker, Kata~\cite{firecracker,kata} & No & Building blocks, no policy \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+We ran \os on one workstation, an NVIDIA DGX Spark. The \os gateway runs as a user service,
+listening on loopback with mutual TLS. Its Docker compute driver creates each sandbox as two
+containers: a \emph{supervisor} in the host's network namespace, and the \emph{workload}
+container in which the agent runs inside. The workload has only a loopback interface and no routes, 
+and runs as an unprivileged user (uid 10000) with no capabilities, \texttt{no\_new\_privs}, seccomp
+and Landlock. Seccomp intercepts every \texttt{connect()} and DNS query and hands it to the
+supervisor over a Unix socket, so every packet that leaves passes the supervisor's policy. In
+Table~\ref{tab:sandboxes} terms, our configuration has container isolation, sharing the host
+kernel (kernel escapes are out of scope), and built-in network control that runs outside the
+agent's container. \os also offers a micro-VM driver, which we did not test.
 
 \subsection{NVIDIA OpenShell}
-% ~0.5 col. Gateway (control plane: API, policy prover, durable state, compute driver) and a
-% per-sandbox supervisor (data plane) that is the workload's only egress: per-binary L4 and L7
-% rules, credential placeholders swapped in on the way out, its own DNS with synthetic
-% 198.18.x.x answers, OCSF security events exported over OTLP. Denials become draft rules that
-% an SMT prover checks; manual or auto approval. Source: environments/openshell/README.md, GUIDE.md.
-\todo{text}
+\os is NVIDIA's open-source runtime for running AI agents in sandboxes~\cite{openshell}
+(Figure~\ref{fig:testbed}). In November 2026 it was accepted into the Cloud Native Computing
+Foundation (CNCF) as a Sandbox project, moving to vendor-neutral governance~\cite{cncf2026openshell}, 
+and NVIDIA presents it as the sandbox layer of its Open Agent Safety Platform, a reference design 
+for monitoring agents continuously~\cite{nvidia2026oasp}. We tested version 0.1.11.
 
-\subsection{Related work}
-% ~0.85 col, grouped as in the README research table.
-% - Sandboxing and containment: Tracekit Box [ghosh2026tracekit], Sandlock [wang2026sandlock],
-%   ceLLMate [meng2025cellmate], AgentBound [buhler2026agentbound], learned capability
-%   governance [sidik2026beyond], containment requirements R1-R5 [mitchell2026adversary].
-% - Network and egress: networking framing [tran2026networking], dual firewall
-%   [abdelnabi2026firewalls], stateful IFC [sistla2026tether], token-flow firewall
-%   [wang2026tokenwall], covert DNS from the weights [haryati2026trojan].
-% - Attacks and benchmarks: container escape [marchand2026escape], Boundary-Bench
-%   [davidovich2026permission], MCP attack vectors [song2025mcp], scheming incidents [shane2026scheming].
-% - Authorization and principles: [uchibeke2026before], [zhang2025principles], [maiti2026caging].
-% - Surveys: [rashidi2026balkanization], [steinder2026agentos], [luo2026agentnative].
-% - How we differ: a production sandbox, tested at the network layer, against a real agent,
-%   with the audit trail under test. Sources: research/paper-review.md, research/gaps.md.
-\todo{text}
+\os separates a control plane from a data plane. The \emph{gateway} (control plane) serves the API
+used by the command line and SDK, stores policies and real secrets, and places each sandbox
+through a compute driver. Each sandbox has a \emph{supervisor} (data plane) on the trusted side,
+which is the agent's only way out. It enforces the network policy: rules name a destination host
+and port and the program allowed to reach it, and for inspected endpoints also HTTP methods and
+paths, which the supervisor checks after terminating TLS with a per-sandbox certificate
+authority. It holds the real credentials, so the sandbox sees only placeholders, which the
+supervisor swaps for the secret on the way out to the endpoint the credential is bound to. It
+answers DNS itself, returning a synthetic address (from \texttt{198.18.0.0/15}) for allowed names
+and refusing the rest. And it records every allow and deny as an Open Cybersecurity Schema
+Framework (OCSF) event, which the gateway can export over OpenTelemetry.
 
-%% ===================================================================== 3
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/testbed.pdf}
+  \Description{Block diagram of OpenShell: user interfaces (CLI, SDK, TUI) at the top; the gateway (control plane) on the left with its API server, policy prover, durable state and compute driver; the OpenShell runtime (data plane) on the right, where the supervisor is the only egress of the sandbox that runs the agent; and the policy lifecycle along the bottom, from a denial to a proposed rule, the prover's check, approval and reload.}
+  \caption{\os's architecture, as deployed in our testbed. The gateway (left) stores policies and secrets and places sandboxes; the supervisor (centre) is the sandbox's only way out, enforcing policy, injecting credentials and answering DNS. Along the bottom, a denied connection becomes a draft rule that the gateway's prover checks before a person, or auto mode, approves it.}
+  \label{fig:testbed}
+\end{figure*}
+
 \section{Approach}
 
 \subsection{Goals and threat model}
@@ -164,15 +272,9 @@ We ask three questions:
 % custom image (non-root, no s6, env wrapper; why not NemoClaw: it pins OpenShell 0.0.116 and
 % Hermes 0.21.3); vLLM serving Nemotron; otel-lgtm 0.41.2 (Loki, Tempo, Grafana); lab echo server
 % :9901 and CONNECT proxy :9902 on the host; providers local-vllm and lab-canary. Make targets.
+% OpenShell's architecture is Figure fig:testbed in Section 2 (NVIDIA OpenShell); refer to it.
 \todo{text}
 
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{figures/testbed.pdf}
-  \Description{Block diagram of the testbed: the OpenShell gateway with its policy store, secrets and prover; the sandbox with the Hermes agent behind the supervisor proxy; and the lab echo server, vLLM model server and observability stack outside it.}
-  \caption{\os testbed. The gateway (left) stores policies and secrets; the supervisor (centre) is the sandbox's only way out. Denied connections become draft rules that the gateway's prover checks before a person, or auto mode, approves them (bottom).}
-  \label{fig:testbed}
-\end{figure}
 
 \subsection{Policy presets}
 % Why three: to separate what OpenShell does from what a policy allows. Files:
