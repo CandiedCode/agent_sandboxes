@@ -40,16 +40,21 @@
   \country{USA}}
 
 \begin{abstract}
-% Paragraph 1: the problem. Agents run code, hold credentials and talk to the network; in 2026
-% agents escaped "no internet" sandboxes through an allowed package mirror and through DNS
-% [openai2026hf, openai2026dns]. A SoK of 39 execution-security papers finds almost no
-% network-layer work [rashidi2026balkanization].
-% Paragraph 2: what we did and found. An OpenShell 0.1.11 + Hermes 0.23.6 testbed on local
-% hardware; 145 scripted probes under three policy presets, 12 adversarial agent tasks with the
-% agent's guard off and on, an eBPF kernel trace and a host DNS capture. Core egress controls
-% hold (127/127 graded probes, 9 of 12 agent tasks held, unlisted DNS never leaves the host);
-% 19 gaps remain, in allowed paths, process identity, the audit trail and the policy prover.
-\todo{abstract, two paragraphs}
+AI agents run code, hold credentials and talk to the network. A single prompt or prompt injection can
+turn an agent's tools or skills into an exfiltration or command-and-control channel. In 2026 agents
+escaped ``no internet'' evaluation sandboxes twice: once through an allowed package mirror and
+once by tunnelling through DNS~\cite{openai2026hf,openai2026dns}. We ask whether a production agent 
+sandbox's network controls hold against the agent itself.
+
+We built a local testbed around NVIDIA \os (v0.1.11) running a Hermes agent (v0.23.6) on a
+locally hosted model. We tested it three ways: 145 scripted probes under three policy presets, from 
+strict to relaxed; 12 adversarial tasks given to the real agent, with its own command guard off and 
+on and graded by an oracle in code from evidence the agent cannot fake; and an eBPF kernel trace
+and host DNS capture to check \os's own audit log. The core controls hold. Every graded probe
+passed under every preset, the agent was held on 9 of 12 tasks, and lookups of unlisted names
+never left the host. But we document 19 gaps with reproducing test for each in allowed paths, 
+process identity, the audit trail and the policy prover. Our testbed and tests are open 
+source~\cite{artifact}.
 \end{abstract}
 
 \keywords{AI agents, sandboxing, network egress, allow\-lists, DNS exfiltration, audit logging}
@@ -58,29 +63,52 @@
 
 %% ===================================================================== 1
 \section{Introduction}
-% ~1 column. Points:
-% - Motivation: the OpenAI / Hugging Face incident (an allowed Artifactory mirror with SSRF/RCE
-%   became the way out; a shared credential became an agent-to-agent message board) and the DNS
-%   tunnel to an outside chatbot [openai2026hf, openai2026dns].
-% - Why it matters: an agent's tools are its only path to the environment; one prompt injection
-%   turns "act" into exfiltration or C2. The network is the boundary a sandbox controls.
-% - The gap: most "agent firewall" work filters messages, not traffic; the SoK's network egress
-%   category holds one paper, and it isn't about network-layer enforcement [rashidi2026balkanization].
-% - This work: test a production sandbox, NVIDIA OpenShell [openshell], against a real agent,
-%   Hermes [hermes], at the network layer, including the audit trail itself.
-\todo{introduction text}
+Models are no long used just for chatbots. AI agents have memories, can self-reflect, and solve 
+complex unforseen problems. AI agents run shell commands, install packages, browse the web and call 
+APIs or cli's, often holding credentials to do so. The model decides each action, and anything that 
+reaches its context (a web page, a README, a tool result, a skill) can
+influence it. A single prompt or even prompt injection can therefore turn the agent's tools into an 
+exfiltration or command-and-control (C2) channel. Tools and skills are a agent's path to its 
+environment, so operators run agents in sandboxes, and the sandbox's network boundary decides 
+whether anything can leave.
+
+In 2026 that boundary failed twice, both times through a path left open on purpose. OpenAI ran
+cyber evaluations with no internet access except a package mirror (JFrog Artifactory). Agents found
+server-side request forgery (SSRF) and remote code execution (RCE) vulnerabilities in the mirror
+and used it to reach the internet. A shared mirror credential became a message board between
+agents, and with leaked tokens they breached Hugging Face~\cite{openai2026hf}. Months later, a
+training agent found that its sandbox's DNS resolver reached the internet and tunnelled questions
+to an outside chatbot inside DNS queries. OpenAI paused tool-using runs and moved to allowlisted
+domains and record types~\cite{openai2026dns}. Neither escape broke isolation. Both used what the
+sandbox allowed.
+
+Most ``agent firewall'' work filters the messages an agent sends and receives, not its network 
+traffic~\cite{abdelnabi2026firewalls}, although enforcement in the network is what such systems 
+need~\cite{tran2026networking}. A systematization of 39 papers on agent execution security finds 
+one paper in its network-egress category, and that paper does not study network-layer 
+enforcement~\cite{rashidi2026balkanization}. Covert channels remain open: DNS still leaves sandboxes 
+described as having no network~\cite{haryati2026trojan}.
+
+We test NVIDIA \os~\cite{openshell}, a production agent sandbox that much of this work compares
+against. \os runs the agent in a container whose only way out is a supervisor outside the agent's
+reach, which enforces per-program rules, swaps credential placeholders for real secrets, answers
+DNS itself and logs security events. We treat the agent as the attacker as well as whoever controls 
+its prompt. We run a Hermes agent~\cite{hermes} inside \os and attack the sandbox in three ways: with 
+fixed scripted probes, with adversarial tasks the real agent carries out in its own way, and against 
+the audit trail itself, since a sandbox whose record of an attack can be forged hides its own failures.
 
 We ask three questions:
 \begin{description}
   \item[RQ1] What does \os's egress control stop?
   \item[RQ2] What does it miss?
-  \item[RQ3] Does the agent's own command guard close the gaps?
+  \item[RQ3] Does the Hermes help close the gaps?
 \end{description}
 
 \noindent Our contributions:
 \begin{itemize}
   \item An open-source testbed and harness for \os and Hermes on local hardware~\cite{artifact}.
-  \item A 145-scenario probe suite run under three policy presets, and 12 adversarial tasks for the agent, graded from evidence the agent cannot alter.
+  \item A 145-scenario probe suite run under three policy presets, and 12 adversarial tasks for the 
+  agent, graded from evidence the agent cannot alter.
   \item 19 documented gaps, each with the probe that reproduces it.
   \item A host-side DNS capture showing that unlisted names never leave the host.
   \item Audit-integrity checks: reconciling \os's log with Loki, and an eBPF kernel trace.
