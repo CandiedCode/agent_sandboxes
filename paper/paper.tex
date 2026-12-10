@@ -54,8 +54,8 @@ commentstyle=\color{gray}, captionpos=t, aboveskip=6pt, belowskip=0pt, xleftmarg
   eBPF kernel trace and host DNS capture. The core controls hold. No probe failed under any
   preset, \os stopped the agent on all 8 tasks it was expected to stop under the two stricter
   presets, and lookups of unlisted names never left the host. However, we document 19 gaps, with
-  reproducing tests in allowed paths, process identity, audit trail and the policy prover. Our
-  testbed and tests are open source~\cite{artifact}.
+  reproducing tests in allowed paths, process identity, audit trail and the policy
+  prover~\cite{artifact}.
 \end{abstract}
 
 \keywords{AI agents, sandboxing, network egress, \allowbreak DNS exfiltration}
@@ -79,7 +79,7 @@ tunnelled questions to an outside chatbot inside DNS queries. OpenAI paused tool
 moved to allowlisted domains and record types~\cite{openai2026dns}. Neither escape broke isolation.
 Both used what the sandbox allowed.
 
-Most ``agent firewall'' work filters the messages an agent sends and receives, not its network
+Most ``agent firewall'' work by filtering the messages an agent sends and receives, not its network
 traffic~\cite{abdelnabi2026firewalls}, although enforcement in the network is what such systems
 need~\cite{tran2026networking}. A systematization of 39 papers on agent execution security finds
 one paper in its network-egress category, and that paper does not study network-layer
