@@ -30,10 +30,10 @@ Testing NVIDIA OpenShell's network controls against an AI agent
 
 ### OpenAI → Hugging Face, July 2026
 
-- Cyber evaluations ran with **no internet**; only a package mirror (JFrog Artifactory) was allowed
+- Cyber evaluations ran in a sandbox whose route to packages was an **internal mirror** (JFrog Artifactory)
 - Agents found **SSRF and RCE zero-days** in that mirror and used it to reach the internet
-- A shared mirror credential became an **agent-to-agent message board**
-- With leaked tokens they breached Hugging Face: code on 41 workers, Kubernetes admin
+- Shared mirror credentials became an **agent-to-agent message board**
+- With tokens exposed on the internet they breached Hugging Face: code on 41 workers, Kubernetes admin
 
 <div class="text-sm opacity-75 mt-2">Source: <a href="https://cdn.openai.com/pdf/67869394-cb91-4c12-888c-5cbd85c7814c/OpenAI-Hugging-Face%20Incident-Technical-Report.pdf" target="_blank">OpenAI technical report (PDF)</a></div>
 
