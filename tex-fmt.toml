@@ -1,0 +1,3 @@
+# Config for tex-fmt (https://github.com/WGUNDERWOOD/tex-fmt): make paper/fmt, make paper/fmt-check
+wraplen = 100
+tabsize = 2

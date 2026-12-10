@@ -368,6 +368,21 @@ paper: ## Build the course paper (paper/paper.pdf) with latexmk; needs a TeX Liv
 	cd paper && latexmk -pdf -interaction=nonstopmode -halt-on-error paper.tex
 	@pdfinfo paper/paper.pdf | grep -E "Pages|Page size"
 
+.PHONY: paper/fmt-install
+paper/fmt-install: ## Install tex-fmt (pinned: v0.5.7) into ~/.local/bin
+	mkdir -p "$$HOME/.local/bin"
+	curl -fsSL "https://github.com/WGUNDERWOOD/tex-fmt/releases/download/v0.5.7/tex-fmt-$$(uname -m)-linux.tar.gz" \
+		| tar -xz -C "$$HOME/.local/bin" tex-fmt
+	"$$HOME/.local/bin/tex-fmt" --version
+
+.PHONY: paper/fmt
+paper/fmt: ## Format the paper's .tex files in place with tex-fmt (config: tex-fmt.toml)
+	tex-fmt paper/paper.tex
+
+.PHONY: paper/fmt-check
+paper/fmt-check: ## Check the paper's .tex files are formatted, without changing them (what CI runs)
+	tex-fmt --check paper/paper.tex
+
 .PHONY: paper/clean
 paper/clean: ## Remove the paper's LaTeX build files (keeps paper.pdf)
 	cd paper && latexmk -c paper.tex
