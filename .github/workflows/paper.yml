@@ -1,0 +1,28 @@
+name: Paper
+on:
+  pull_request:
+    paths:
+      - paper/**.tex
+      - tex-fmt.toml
+      - Makefile
+      - .github/workflows/paper.yml
+  push:
+    branches: [main]
+    paths:
+      - paper/**.tex
+      - tex-fmt.toml
+      - .github/workflows/paper.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tex-fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install tex-fmt
+        run: make paper/fmt-install
+      - name: Check formatting
+        run: make paper/fmt-check
