@@ -32,6 +32,6 @@
     "timonwong.shellcheck",
     "ms-vscode.makefile-tools",
     "ms-azuretools.vscode-docker",
-    "github.vscode-github-actions",
+    "github.vscode-github-actions"
   ]
 }
