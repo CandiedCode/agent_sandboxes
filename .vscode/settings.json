@@ -1,0 +1,35 @@
+{
+  // Python: the repository's venv; ruff formats and fixes using .ruff.toml.
+  // Pylance reads pyrightconfig.json and pylint reads .pylintrc on their own.
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.codeActionsOnSave": {
+      "source.fixAll.ruff": "explicit",
+      "source.organizeImports.ruff": "explicit"
+    }
+  },
+
+  // LaTeX: format with tex-fmt (tex-fmt.toml, the same as make paper/fmt).
+  // Builds go to paper/ with latexmk. Auto-build on save races with `make paper`,
+  // so build with the LaTeX Workshop button or `make paper`, not both.
+  "latex-workshop.formatting.latex": "tex-fmt",
+  "latex-workshop.latex.autoBuild.run": "never",
+
+  // behave: where the step definitions live, for go-to-definition in .feature files.
+  "cucumber.features": ["tests/behave/features/**/*.feature"],
+  "cucumber.glue": ["tests/behave/features/steps/**/*.py"],
+
+  // Keep the very large result files out of search and the file watcher.
+  "search.exclude": {
+    "results/**": true,
+    "**/.ruff_cache": true,
+    "**/.venv": true
+  },
+  "files.watcherExclude": {
+    "results/**": true,
+    "**/.venv/**": true
+  },
+
+  "cSpell.language": "en-US"
+}

@@ -1,0 +1,37 @@
+{
+  // VS Code offers to install these when the folder is opened
+  // (or run "Extensions: Show Recommended Extensions").
+  "recommendations": [
+    // Python: tests/ and scripts (ruff, pylint and pyright, as in pyproject.toml and the Makefile)
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "charliermarsh.ruff",
+    "ms-python.pylint",
+
+    // behave feature files (tests/behave/features/*.feature)
+    "cucumberopen.cucumber-official",
+
+    // The paper (paper/paper.tex, references.bib)
+    "james-yu.latex-workshop",
+    "streetsidesoftware.code-spell-checker",
+
+    // The talk (Slidev decks under slides/) and diagrams (diagrams/*.d2)
+    "antfu.slidev",
+    "vue.volar",
+    "terrastruct.d2",
+
+    // Markdown notes (research/, environments/, README)
+    "davidanson.vscode-markdownlint",
+
+    // Policies, compose files and other config
+    "redhat.vscode-yaml",
+    "tamasfe.even-better-toml",
+    "mikestead.dotenv",
+
+    // Shell scripts (make lint runs shellcheck), Makefile, containers, CI
+    "timonwong.shellcheck",
+    "ms-vscode.makefile-tools",
+    "ms-azuretools.vscode-docker",
+    "github.vscode-github-actions"
+  ]
+}
