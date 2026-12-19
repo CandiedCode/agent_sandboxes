@@ -9,7 +9,7 @@
     "test": "node node_modules/@playwright/test/cli.js test"
   },
   "dependencies": {
-    "@slidev/cli": "^53.2.0",
+    "@slidev/cli": "^53.5.0",
     "@slidev/theme-default": "latest",
     "@slidev/theme-seriph": "latest",
     "slidev-theme-dracula": "^0.2.5",
@@ -28,7 +28,7 @@
     }
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "playwright-chromium": "^1.65.2"
+    "@playwright/test": "^1.66.0",
+    "playwright-chromium": "^1.66.0"
   }
 }
